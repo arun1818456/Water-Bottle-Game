@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/services/audio_service.dart';
 import '../../core/widgets/app_screen_background.dart';
 import '../../core/widgets/pressable_scale.dart';
 import '../../core/constants/app_constants.dart';
@@ -18,13 +19,30 @@ class LevelSelectView extends StatefulWidget {
 
 class _LevelSelectViewState extends State<LevelSelectView> {
   late final LevelController controller;
+  bool _isPopping = false;
 
   @override
   void initState() {
     super.initState();
     controller = Get.isRegistered<LevelController>()
         ? Get.find<LevelController>()
-        : Get.put(LevelController());
+        : Get.put(LevelController(), permanent: true);
+  }
+
+  void _handleBackPressed() {
+    if (_isPopping || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    _isPopping = true;
+    AudioService.to.playButtonClick();
+    if (Get.isSnackbarOpen) {
+      Get.closeAllSnackbars();
+    }
+    Navigator.of(context).maybePop().then((didPop) {
+      if (!didPop && mounted) {
+        _isPopping = false;
+      }
+    });
   }
 
   @override
@@ -102,7 +120,7 @@ class _LevelSelectViewState extends State<LevelSelectView> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           PressableScale(
-            onTap: () => Get.back(),
+            onTap: _handleBackPressed,
             child: Container(
               width: 42,
               height: 42,
@@ -127,35 +145,47 @@ class _LevelSelectViewState extends State<LevelSelectView> {
               ),
             ),
           ),
-          Column(
-            children: [
-              ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [
-                    Color(0xFF80E5FF),
-                    Color(0xFFFFFFFF),
-                    Color(0xFFFFD54F),
-                  ],
-                ).createShader(bounds),
-                child: const Text(
-                  'SELECT LEVEL',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 2.0,
-                    color: Colors.white,
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [
+                          Color(0xFF80E5FF),
+                          Color(0xFFFFFFFF),
+                          Color(0xFFFFD54F),
+                        ],
+                      ).createShader(bounds),
+                      child: const Text(
+                        'SELECT LEVEL',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 2.0,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  const Text(
+                    'Handcrafted Challenges',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
-              const Text(
-                'Handcrafted Challenges',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+            ),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -241,14 +271,22 @@ class _LevelSelectViewState extends State<LevelSelectView> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Level $unlockedLevel / $maxLevel',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Level $unlockedLevel / $maxLevel',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         '${(progress * 100).toInt()}%',
                         style: const TextStyle(
@@ -273,7 +311,7 @@ class _LevelSelectViewState extends State<LevelSelectView> {
               ),
             ),
 
-            const SizedBox(width: 18),
+            const SizedBox(width: 14),
 
             // Total Stars Pill
             Container(
@@ -285,30 +323,34 @@ class _LevelSelectViewState extends State<LevelSelectView> {
                   color: const Color(0xFFFFD700).withValues(alpha: 0.5),
                 ),
               ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.star_rounded,
-                    color: Color(0xFFFFD700),
-                    size: 20,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    totalStars.formatCompact,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.star_rounded,
                       color: Color(0xFFFFD700),
+                      size: 20,
                     ),
-                  ),
-                  Text(
-                    '/${maxStars.formatCompact}',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: Colors.white54,
+                    const SizedBox(width: 4),
+                    Text(
+                      totalStars.formatCompact,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFFFD700),
+                      ),
                     ),
-                  ),
-                ],
+                    Text(
+                      '/${maxStars.formatCompact}',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: Colors.white54,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -378,49 +420,53 @@ class _LevelSelectViewState extends State<LevelSelectView> {
                     ]
                   : null),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (isUnlocked) ...[
-              // Level Number
-              Text(
-                '$levelId',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: isCurrent ? Colors.white : Colors.white,
-                  shadows: isCurrent
-                      ? [
-                          const Shadow(
-                            color: Colors.black45,
-                            offset: Offset(0, 2),
-                            blurRadius: 4,
-                          ),
-                        ]
-                      : null,
-                ),
-              ),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (isUnlocked) ...[
+                  // Level Number
+                  Text(
+                    '$levelId',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: isCurrent ? Colors.white : Colors.white,
+                      shadows: isCurrent
+                          ? [
+                              const Shadow(
+                                color: Colors.black45,
+                                offset: Offset(0, 2),
+                                blurRadius: 4,
+                              ),
+                            ]
+                          : null,
+                    ),
+                  ),
 
-              const SizedBox(height: 4),
+                  const SizedBox(height: 4),
 
-              // 3 Stars Row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(3, (starIdx) {
-                  final hasStar = starIdx < stars;
-                  return Icon(
-                    Icons.star_rounded,
-                    size: 13,
-                    color: hasStar
-                        ? const Color(0xFFFFD700)
-                        : (isCurrent
-                            ? Colors.white38
-                            : const Color(0xFF29568A)),
-                  );
-                }),
-              ),
-            ] else ...[
+                  // 3 Stars Row
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(3, (starIdx) {
+                      final hasStar = starIdx < stars;
+                      return Icon(
+                        Icons.star_rounded,
+                        size: 13,
+                        color: hasStar
+                            ? const Color(0xFFFFD700)
+                            : (isCurrent
+                                ? Colors.white38
+                                : const Color(0xFF29568A)),
+                      );
+                    }),
+                  ),
+                ] else ...[
               // Locked State
               Container(
                 width: 32,
@@ -445,15 +491,19 @@ class _LevelSelectViewState extends State<LevelSelectView> {
                 ),
               ),
             ],
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
 
     if (isCurrent) {
-      return tile
-          .animate(onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true))
-          .scale(begin: const Offset(0.98, 0.98), end: const Offset(1.04, 1.04), duration: 1000.ms);
+      return RepaintBoundary(
+        child: tile
+            .animate(onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true))
+            .scale(begin: const Offset(0.98, 0.98), end: const Offset(1.04, 1.04), duration: 1000.ms),
+      );
     }
 
     return tile;

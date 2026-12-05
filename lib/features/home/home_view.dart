@@ -28,7 +28,7 @@ class _HomeViewState extends State<HomeView> {
     super.initState();
     controller = Get.isRegistered<HomeController>()
         ? Get.find<HomeController>()
-        : Get.put(HomeController());
+        : Get.put(HomeController(), permanent: true);
 
     _checkAndShowGooglePromo();
   }
@@ -75,44 +75,64 @@ class _HomeViewState extends State<HomeView> {
           ),
         ),
         child: SafeArea(
-          child: Column(
-            children: [
-              // Top Bar: Streak (left) & Coins (right)
-              Padding(
-                padding: const EdgeInsets.only(
-                  left: 10,
-                  right: 12,
-                  top: 10,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Daily Streak Badge
-                    Obx(
-                      () => CartoonStreakBadge(
-                        streak: storage.dailyStreak.value,
-                        isBroken: storage.isStreakBroken(),
-                        onTap: controller.onDailyRewardPressed,
-                      ),
-                    ),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    children: [
+                      // Top Bar: Streak (left) & Coins (right)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          left: 10,
+                          right: 12,
+                          top: 10,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Daily Streak Badge
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Obx(
+                                  () => CartoonStreakBadge(
+                                    streak: storage.dailyStreak.value,
+                                    isBroken: storage.isStreakBroken(),
+                                    onTap: controller.onDailyRewardPressed,
+                                  ),
+                                ),
+                              ),
+                            ),
 
-                    // Coins Pill
-                    Obx(
-                      () => CartoonCoinsBadge(
-                        formattedCoins: storage.coins.value.formatCompact,
-                        onTap: () {
-                          AudioService.to.playButtonClick();
-                          Get.dialog(
-                            const FreeCoinsDialog(),
-                            barrierDismissible: true,
-                          );
-                        },
+                            const SizedBox(width: 8),
+
+                            // Coins Pill
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Obx(
+                                  () => CartoonCoinsBadge(
+                                    formattedCoins: storage.coins.value.formatCompact,
+                                    onTap: () {
+                                      AudioService.to.playButtonClick();
+                                      Get.dialog(
+                                        const FreeCoinsDialog(),
+                                        barrierDismissible: true,
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
 
               // Shifted Upper Leaderboard Pill
               Padding(
@@ -133,20 +153,22 @@ class _HomeViewState extends State<HomeView> {
                 padding: const EdgeInsets.symmetric(horizontal: 42),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 276),
-                  child: CartoonPlayNowButton(
-                    onTap: controller.onPlayPressed,
-                  )
-                      .animate(autoPlay: !Get.testMode)
-                      .scale(duration: 400.ms, curve: Curves.easeOutBack)
-                      .animate(
-                        autoPlay: !Get.testMode,
-                        onPlay: Get.testMode ? null : (c) => c.repeat(),
-                      )
-                      .shimmer(
-                        delay: 2600.ms,
-                        duration: 1300.ms,
-                        color: Colors.white.withValues(alpha: 0.35),
-                      ),
+                  child: RepaintBoundary(
+                    child: CartoonPlayNowButton(
+                      onTap: controller.onPlayPressed,
+                    )
+                        .animate(autoPlay: !Get.testMode)
+                        .scale(duration: 400.ms, curve: Curves.easeOutBack)
+                        .animate(
+                          autoPlay: !Get.testMode,
+                          onPlay: Get.testMode ? null : (c) => c.repeat(),
+                        )
+                        .shimmer(
+                          delay: 2600.ms,
+                          duration: 1300.ms,
+                          color: Colors.white.withValues(alpha: 0.35),
+                        ),
+                  ),
                 ),
               ),
 
@@ -218,6 +240,10 @@ class _HomeViewState extends State<HomeView> {
               // AdMob Banner at bottom of home screen
               controller.ads.getHomeBannerWidget(),
             ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -263,115 +289,127 @@ class _HomeViewState extends State<HomeView> {
               ),
             ],
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFFFF5252).withValues(alpha: 0.15),
-                  border: Border.all(
-                    color: const Color(0xFFFF5252),
-                    width: 1.8,
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFFF5252).withValues(alpha: 0.15),
+                    border: Border.all(
+                      color: const Color(0xFFFF5252),
+                      width: 1.8,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.exit_to_app_rounded,
+                    color: Color(0xFFFF8A8A),
+                    size: 28,
                   ),
                 ),
-                child: const Icon(
-                  Icons.exit_to_app_rounded,
-                  color: Color(0xFFFF8A8A),
-                  size: 28,
+                const SizedBox(height: 16),
+                const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Exit Game?',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Exit Game?',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  letterSpacing: 0.6,
+                const SizedBox(height: 10),
+                Text(
+                  'Are you sure you want to quit Water Sort Puzzle?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.white.withValues(alpha: 0.78),
+                    height: 1.45,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Are you sure you want to quit Water Sort Puzzle?',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.white.withValues(alpha: 0.78),
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () {
-                        AudioService.to.playButtonClick();
-                        Get.back(result: false);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF00E5FF), Color(0xFF0088FF)],
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          AudioService.to.playButtonClick();
+                          Get.back(result: false);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF00E5FF), Color(0xFF0088FF)],
                             ),
-                          ],
-                        ),
-                        child: const Center(
-                          child: Text(
-                            'Stay',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF001E3C),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: const Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Stay',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF001E3C),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () {
-                        AudioService.to.playButtonClick();
-                        Get.back(result: true);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFF5252).withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: const Color(0xFFFF5252).withValues(alpha: 0.7),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          AudioService.to.playButtonClick();
+                          Get.back(result: true);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF5252).withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: const Color(0xFFFF5252).withValues(alpha: 0.7),
+                            ),
                           ),
-                        ),
-                        child: const Center(
-                          child: Text(
-                            'Exit',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFFFF8A8A),
+                          child: const Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Exit',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFFFF8A8A),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ).animate().scale(duration: 240.ms, curve: Curves.easeOutBack).fadeIn(duration: 180.ms),
       ),

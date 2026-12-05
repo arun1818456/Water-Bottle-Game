@@ -81,10 +81,16 @@ class _SplashViewState extends State<SplashView> {
 
             // Main content
             SafeArea(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Spacer(flex: 3),
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Spacer(flex: 3),
 
                   // Animated glowing ring behind logo
                   Stack(
@@ -169,24 +175,31 @@ class _SplashViewState extends State<SplashView> {
                   const SizedBox(height: 32),
 
                   // Game Title with enhanced shader
-                  ShaderMask(
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [
-                        Color(0xFF00E5FF),
-                        Color(0xFF80D8FF),
-                        Colors.white,
-                        Color(0xFF80D8FF),
-                        Color(0xFF00E5FF),
-                      ],
-                      stops: [0.0, 0.25, 0.5, 0.75, 1.0],
-                    ).createShader(bounds),
-                    child: Text(
-                      AppConstants.appName.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 3.0,
-                        color: Colors.white,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [
+                            Color(0xFF00E5FF),
+                            Color(0xFF80D8FF),
+                            Colors.white,
+                            Color(0xFF80D8FF),
+                            Color(0xFF00E5FF),
+                          ],
+                          stops: [0.0, 0.25, 0.5, 0.75, 1.0],
+                        ).createShader(bounds),
+                        child: Text(
+                          AppConstants.appName.toUpperCase(),
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 3.0,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   )
@@ -199,31 +212,37 @@ class _SplashViewState extends State<SplashView> {
                   const SizedBox(height: 8),
 
                   // Tagline with water drop icon
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.water_drop_rounded,
-                        color: AppColors.primaryCyan.withValues(alpha: 0.6),
-                        size: 16,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.water_drop_rounded,
+                            color: AppColors.primaryCyan.withValues(alpha: 0.6),
+                            size: 16,
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Pour, Sort & Relax',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.water_drop_rounded,
+                            color: AppColors.primaryCyan.withValues(alpha: 0.6),
+                            size: 16,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      const Text(
-                        'Pour, Sort & Relax',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textSecondary,
-                          letterSpacing: 1.0,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.water_drop_rounded,
-                        color: AppColors.primaryCyan.withValues(alpha: 0.6),
-                        size: 16,
-                      ),
-                    ],
+                    ),
                   ).animate().fadeIn(delay: 400.ms, duration: 600.ms),
 
                   const SizedBox(height: 56),
@@ -274,30 +293,40 @@ class _SplashViewState extends State<SplashView> {
                   // Footer branding
                   Opacity(
                     opacity: 0.5,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.bolt_rounded,
-                          color: AppColors.primaryCyan.withValues(alpha: 0.6),
-                          size: 14,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.bolt_rounded,
+                              color: AppColors.primaryCyan.withValues(alpha: 0.6),
+                              size: 14,
+                            ),
+                            const SizedBox(width: 4),
+                            const Text(
+                              'Powered by Arun Innovation Studio',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.white70,
+                                fontWeight: FontWeight.w500,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          'Powered by Arun Innovation Studio',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.white70,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ).animate().fadeIn(delay: 800.ms, duration: 600.ms),
 
                   const SizedBox(height: 28),
                 ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],

@@ -146,21 +146,26 @@ class _VictoryDialogState extends State<VictoryDialog> {
             ),
           ],
         ),
-        child: Column(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Title
-            ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [Color(0xFFFFD700), Color(0xFFFF9100)],
-              ).createShader(bounds),
-              child: Text(
-                widget.title,
-                style: const TextStyle(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  letterSpacing: 2.0,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [Color(0xFFFFD700), Color(0xFFFF9100)],
+                ).createShader(bounds),
+                child: Text(
+                  widget.title,
+                  style: const TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: 2.0,
+                  ),
                 ),
               ),
             ).animate().scale(duration: 400.ms, curve: Curves.easeOutBack),
@@ -206,38 +211,41 @@ class _VictoryDialogState extends State<VictoryDialog> {
                   color: AppColors.glassFillHeavy,
                   borderRadius: 16,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFD700), size: 28),
-                    const SizedBox(width: 8),
-                    Text(
-                      '+${_totalEarnedCoins.formatCompact} Coins',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: _doubleCoinsClaimed ? const Color(0xFFFFD700) : AppColors.textPrimary,
-                      ),
-                    ),
-                    if (_doubleCoinsClaimed) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFF9100),
-                          borderRadius: BorderRadius.circular(8),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFD700), size: 28),
+                      const SizedBox(width: 8),
+                      Text(
+                        '+${_totalEarnedCoins.formatCompact} Coins',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: _doubleCoinsClaimed ? const Color(0xFFFFD700) : AppColors.textPrimary,
                         ),
-                        child: const Text(
-                          '2X',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
+                      ),
+                      if (_doubleCoinsClaimed) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF9100),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            '2X',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
 
@@ -268,24 +276,30 @@ class _VictoryDialogState extends State<VictoryDialog> {
                       ),
                     ],
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        _isProcessingAd ? Icons.hourglass_top_rounded : Icons.video_collection_rounded,
-                        color: Colors.white,
-                        size: 22,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _isProcessingAd ? Icons.hourglass_top_rounded : Icons.video_collection_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _isProcessingAd ? 'Loading Ad...' : 'Double Coins (2x)',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        _isProcessingAd ? 'Loading Ad...' : 'Double Coins (2x)',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ).animate(onPlay: (c) => c.repeat(reverse: true)).scale(
@@ -302,16 +316,19 @@ class _VictoryDialogState extends State<VictoryDialog> {
                 onTap: () => _handleNavigation(widget.onNextLevel),
                 child: Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
                   decoration: AppTheme.gradientButtonBox(),
                   child: const Center(
-                    child: Text(
-                      'NEXT LEVEL',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF002244),
-                        letterSpacing: 1.2,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'NEXT LEVEL',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF002244),
+                          letterSpacing: 1.2,
+                        ),
                       ),
                     ),
                   ),
@@ -325,33 +342,52 @@ class _VictoryDialogState extends State<VictoryDialog> {
               children: [
                 if (widget.showReplay)
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: Colors.white38),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                       ),
                       onPressed: () => _handleNavigation(widget.onRestart),
-                      icon: const Icon(Icons.replay_rounded, size: 18, color: Colors.white),
-                      label: const Text('Replay', style: TextStyle(color: Colors.white)),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.replay_rounded, size: 18, color: Colors.white),
+                            SizedBox(width: 6),
+                            Text('Replay', maxLines: 1, style: TextStyle(color: Colors.white)),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 if (widget.showReplay) const SizedBox(width: 12),
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Colors.white38),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                     ),
                     onPressed: () => _handleNavigation(widget.onHome),
-                    icon: const Icon(Icons.grid_view_rounded, size: 18, color: Colors.white),
-                    label: Text(widget.homeLabel, style: const TextStyle(color: Colors.white)),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.grid_view_rounded, size: 18, color: Colors.white),
+                          const SizedBox(width: 6),
+                          Text(widget.homeLabel, maxLines: 1, style: const TextStyle(color: Colors.white)),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ],
+          ),
         ),
       ),
       ),

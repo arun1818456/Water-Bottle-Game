@@ -61,7 +61,8 @@ class AisWaterBottleApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
       initialRoute: '/splash',
-      defaultTransition: Transition.cupertino,
+      defaultTransition: Transition.rightToLeft,
+      transitionDuration: const Duration(milliseconds: 250),
       getPages: [
         GetPage(
           name: '/splash',
@@ -83,34 +84,35 @@ class AisWaterBottleApp extends StatelessWidget {
           page: () {
             final args = Get.arguments as Map<String, dynamic>?;
             final lvlId = args?['levelId'] as int?;
-            return GameView(levelId: lvlId);
+            final fromLevels = args?['fromLevels'] as bool? ?? false;
+            return GameView(levelId: lvlId, fromLevels: fromLevels);
           },
-          transition: Transition.rightToLeftWithFade,
+          transition: Transition.rightToLeft,
         ),
         GetPage(
           name: '/levels',
           page: () => const LevelSelectView(),
-          transition: Transition.rightToLeftWithFade,
+          transition: Transition.rightToLeft,
         ),
         GetPage(
           name: '/shop',
           page: () => const ShopView(),
-          transition: Transition.rightToLeftWithFade,
+          transition: Transition.rightToLeft,
         ),
         GetPage(
           name: '/daily-reward',
           page: () => const DailyRewardView(),
-          transition: Transition.rightToLeftWithFade,
+          transition: Transition.rightToLeft,
         ),
         GetPage(
           name: '/leaderboard',
           page: () => const LeaderboardView(),
-          transition: Transition.rightToLeftWithFade,
+          transition: Transition.rightToLeft,
         ),
         GetPage(
           name: '/settings',
           page: () => const SettingsView(),
-          transition: Transition.rightToLeftWithFade,
+          transition: Transition.rightToLeft,
         ),
       ],
     );

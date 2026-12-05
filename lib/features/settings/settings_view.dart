@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/app_screen_background.dart';
@@ -21,13 +20,30 @@ class SettingsView extends StatefulWidget {
 
 class _SettingsViewState extends State<SettingsView> {
   late final SettingsController controller;
+  bool _isPopping = false;
 
   @override
   void initState() {
     super.initState();
     controller = Get.isRegistered<SettingsController>()
         ? Get.find<SettingsController>()
-        : Get.put(SettingsController());
+        : Get.put(SettingsController(), permanent: true);
+  }
+
+  void _handleBackPressed() {
+    if (_isPopping || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    _isPopping = true;
+    AudioService.to.playButtonClick();
+    if (Get.isSnackbarOpen) {
+      Get.closeAllSnackbars();
+    }
+    Navigator.of(context).maybePop().then((didPop) {
+      if (!didPop && mounted) {
+        _isPopping = false;
+      }
+    });
   }
 
   @override
@@ -41,134 +57,134 @@ class _SettingsViewState extends State<SettingsView> {
           const Positioned.fill(child: AppScreenBackground()),
 
           SafeArea(
-            child: Obx(() {
-              // Reactive values observed by this top-level Obx
-              final soundEnabled = storage.soundEnabled.value;
-              final musicEnabled = storage.musicEnabled.value;
-              final vibrationEnabled = storage.vibrationEnabled.value;
-              final version = controller.versionString.value;
+            child: Column(
+              children: [
+                // Top Navigation Header
+                _buildTopBar(),
 
-              return Column(
-                children: [
-                  // Top Navigation Header
-                  _buildTopBar(),
+                // Scrollable Content
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                    physics: const BouncingScrollPhysics(),
+                    children: [
+                      // App Brand Card
+                      _buildBrandHeader(),
 
-                  // Scrollable Content
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-                      physics: const BouncingScrollPhysics(),
-                      children: [
-                        // App Brand Card
-                        _buildBrandHeader(version),
+                      const SizedBox(height: 18),
 
-                        const SizedBox(height: 18),
+                      // Section 0: Account & Google Connect
+                      _buildSectionLabel('ACCOUNT & CLOUD BACKUP'),
+                      const SizedBox(height: 8),
+                      _buildAccountCard(storage),
 
-                        // Section 0: Account & Google Connect
-                        _buildSectionLabel('ACCOUNT & CLOUD BACKUP'),
-                        const SizedBox(height: 8),
-                        _buildAccountCard(storage),
+                      const SizedBox(height: 18),
 
-                        const SizedBox(height: 18),
-
-                        // Section 1: Audio & Haptics
-                        _buildSectionLabel('AUDIO & SENSORY'),
-                        const SizedBox(height: 8),
-                        _buildCardContainer([
-                          _buildSwitchRow(
+                      // Section 1: Audio & Haptics
+                      _buildSectionLabel('AUDIO & SENSORY'),
+                      const SizedBox(height: 8),
+                      _buildCardContainer([
+                        Obx(
+                          () => _buildSwitchRow(
                             icon: Icons.volume_up_rounded,
                             iconColor: const Color(0xFF00E5FF),
                             title: 'Sound Effects',
                             subtitle: 'Liquid pour, splashes & click sounds',
-                            value: soundEnabled,
+                            value: storage.soundEnabled.value,
                             onChanged: controller.toggleSound,
                           ),
-                          _buildDivider(),
-                          _buildSwitchRow(
+                        ),
+                        _buildDivider(),
+                        Obx(
+                          () => _buildSwitchRow(
                             icon: Icons.music_note_rounded,
                             iconColor: const Color(0xFF7C4DFF),
                             title: 'Background Music',
                             subtitle: 'Relaxing ambient puzzle melodies',
-                            value: musicEnabled,
+                            value: storage.musicEnabled.value,
                             onChanged: controller.toggleMusic,
                           ),
-                          _buildDivider(),
-                          _buildSwitchRow(
+                        ),
+                        _buildDivider(),
+                        Obx(
+                          () => _buildSwitchRow(
                             icon: Icons.vibration_rounded,
                             iconColor: const Color(0xFF00E676),
                             title: 'Vibration & Haptics',
                             subtitle: 'Tactile sensory touch responses',
-                            value: vibrationEnabled,
+                            value: storage.vibrationEnabled.value,
                             onChanged: controller.toggleVibration,
                           ),
-                        ]),
-
-                        const SizedBox(height: 20),
-
-                        // Section 2: About & Community
-                        _buildSectionLabel('ABOUT & COMMUNITY'),
-                        const SizedBox(height: 8),
-                        _buildCardContainer([
-                          _buildNavActionRow(
-                            icon: Icons.privacy_tip_rounded,
-                            iconColor: const Color(0xFF00E5FF),
-                            title: 'Privacy Policy',
-                            subtitle: 'Terms of service & privacy security',
-                            onTap: controller.showPrivacyPolicy,
-                          ),
-                          _buildDivider(),
-                          _buildNavActionRow(
-                            icon: Icons.system_update_rounded,
-                            iconColor: const Color(0xFF42A5F5),
-                            title: 'Update App',
-                            subtitle: 'Get the latest features & new levels',
-                            onTap: controller.updateApp,
-                          ),
-                          _buildDivider(),
-                          _buildNavActionRow(
-                            icon: Icons.star_rounded,
-                            iconColor: const Color(0xFFFFD700),
-                            title: 'Rate App',
-                            subtitle: 'Support us with a 5-star review',
-                            onTap: controller.rateApp,
-                          ),
-                          _buildDivider(),
-                          _buildNavActionRow(
-                            icon: Icons.share_rounded,
-                            iconColor: const Color(0xFF00E676),
-                            title: 'Share With Friends',
-                            subtitle: 'Invite friends to beat Level 120',
-                            onTap: controller.shareApp,
-                          ),
-                        ]),
-
-                        const SizedBox(height: 20),
-
-                        // Section 3: Danger Zone
-                        _buildSectionLabel('GAME DATA'),
-                        const SizedBox(height: 8),
-                        _buildDangerCard(
-                          icon: Icons.delete_forever_rounded,
-                          title: 'Reset Progress',
-                          subtitle: 'Clear all unlocked levels, coins & skins',
-                          onTap: controller.confirmResetProgress,
                         ),
+                      ]),
 
-                        const SizedBox(height: 28),
+                      const SizedBox(height: 20),
 
-                        // Version & Studio Footer
-                        Center(
-                          child: Column(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.05),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: Colors.white12),
-                                ),
-                                child: Text(
-                                  '${AppConstants.appName} $version',
+                      // Section 2: About & Community
+                      _buildSectionLabel('ABOUT & COMMUNITY'),
+                      const SizedBox(height: 8),
+                      _buildCardContainer([
+                        _buildNavActionRow(
+                          icon: Icons.privacy_tip_rounded,
+                          iconColor: const Color(0xFF00E5FF),
+                          title: 'Privacy Policy',
+                          subtitle: 'Terms of service & privacy security',
+                          onTap: controller.showPrivacyPolicy,
+                        ),
+                        _buildDivider(),
+                        _buildNavActionRow(
+                          icon: Icons.system_update_rounded,
+                          iconColor: const Color(0xFF42A5F5),
+                          title: 'Update App',
+                          subtitle: 'Get the latest features & new levels',
+                          onTap: controller.updateApp,
+                        ),
+                        _buildDivider(),
+                        _buildNavActionRow(
+                          icon: Icons.star_rounded,
+                          iconColor: const Color(0xFFFFD700),
+                          title: 'Rate App',
+                          subtitle: 'Support us with a 5-star review',
+                          onTap: controller.rateApp,
+                        ),
+                        _buildDivider(),
+                        _buildNavActionRow(
+                          icon: Icons.share_rounded,
+                          iconColor: const Color(0xFF00E676),
+                          title: 'Share With Friends',
+                          subtitle: 'Invite friends to beat Level 120',
+                          onTap: controller.shareApp,
+                        ),
+                      ]),
+
+                      const SizedBox(height: 20),
+
+                      // Section 3: Danger Zone
+                      _buildSectionLabel('GAME DATA'),
+                      const SizedBox(height: 8),
+                      _buildDangerCard(
+                        icon: Icons.delete_forever_rounded,
+                        title: 'Reset Progress',
+                        subtitle: 'Clear all unlocked levels, coins & skins',
+                        onTap: controller.confirmResetProgress,
+                      ),
+
+                      const SizedBox(height: 28),
+
+                      // Version & Studio Footer
+                      Center(
+                        child: Column(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.05),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: Colors.white12),
+                              ),
+                              child: Obx(
+                                () => Text(
+                                  '${AppConstants.appName} ${controller.versionString.value}',
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: AppColors.textMuted,
@@ -176,25 +192,25 @@ class _SettingsViewState extends State<SettingsView> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Powered by Arun Innovation Studio',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.white38,
-                                ),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Powered by Arun Innovation Studio',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.white38,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
+                      ),
 
-                        const SizedBox(height: 24),
-                      ],
-                    ),
+                      const SizedBox(height: 24),
+                    ],
                   ),
-                ],
-              );
-            }),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -209,7 +225,7 @@ class _SettingsViewState extends State<SettingsView> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           PressableScale(
-            onTap: () => Get.back(),
+            onTap: _handleBackPressed,
             child: Container(
               width: 42,
               height: 42,
@@ -234,35 +250,47 @@ class _SettingsViewState extends State<SettingsView> {
               ),
             ),
           ),
-          Column(
-            children: [
-              ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [
-                    Color(0xFF80E5FF),
-                    Color(0xFFFFFFFF),
-                    Color(0xFFFFD54F),
-                  ],
-                ).createShader(bounds),
-                child: const Text(
-                  'SETTINGS',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 2.0,
-                    color: Colors.white,
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [
+                          Color(0xFF80E5FF),
+                          Color(0xFFFFFFFF),
+                          Color(0xFFFFD54F),
+                        ],
+                      ).createShader(bounds),
+                      child: const Text(
+                        'SETTINGS',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 2.0,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  const Text(
+                    'Customize your game preferences',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
-              const Text(
-                'Customize your game preferences',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+            ),
           ),
           const SizedBox(width: 42), // Balance spacing
         ],
@@ -271,7 +299,7 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   /// App Brand Hero Banner
-  Widget _buildBrandHeader(String version) {
+  Widget _buildBrandHeader() {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -344,28 +372,37 @@ class _SettingsViewState extends State<SettingsView> {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: const Color(0xFF00E5FF).withValues(alpha: 0.4),
-                width: 1,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 92),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFF00E5FF).withValues(alpha: 0.4),
+                  width: 1,
+                ),
               ),
-            ),
-            child: Text(
-              version,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF80D8FF),
+              child: Obx(
+                () => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    controller.versionString.value,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF80D8FF),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ],
       ),
-    ).animate().fadeIn(duration: 400.ms).slideY(begin: -0.1, end: 0);
+    );
   }
 
   /// Dedicated Google Sign-In, Sign-Up & Account Hub in Settings
@@ -507,35 +544,41 @@ class _SettingsViewState extends State<SettingsView> {
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF00E676).withValues(alpha: 0.18),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: const Color(0xFF00E676).withValues(alpha: 0.6),
-                                      width: 0.8,
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF00E676).withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: const Color(0xFF00E676).withValues(alpha: 0.6),
+                                        width: 0.8,
+                                      ),
                                     ),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.check_circle_rounded,
-                                        size: 11,
-                                        color: Color(0xFF00E676),
+                                    child: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.check_circle_rounded,
+                                            size: 11,
+                                            color: Color(0xFF00E676),
+                                          ),
+                                          SizedBox(width: 3),
+                                          Text(
+                                            'SYNCED',
+                                            maxLines: 1,
+                                            style: TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w900,
+                                              color: Color(0xFF00E676),
+                                              letterSpacing: 0.5,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      SizedBox(width: 3),
-                                      Text(
-                                        'SYNCED',
-                                        style: TextStyle(
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.w900,
-                                          color: Color(0xFF00E676),
-                                          letterSpacing: 0.5,
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ],
@@ -574,25 +617,31 @@ class _SettingsViewState extends State<SettingsView> {
                           width: 1,
                         ),
                       ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.manage_accounts_rounded,
-                            size: 16,
-                            color: Color(0xFF00E5FF),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 12),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.manage_accounts_rounded,
+                                size: 16,
+                                color: Color(0xFF00E5FF),
+                              ),
+                              SizedBox(width: 8),
+                              Text(
+                                'Manage Account / Sign Out',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF80D8FF),
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                            ],
                           ),
-                          SizedBox(width: 8),
-                          Text(
-                            'Manage Account / Sign Out',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF80D8FF),
-                              letterSpacing: 0.3,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -653,13 +702,17 @@ class _SettingsViewState extends State<SettingsView> {
                                   width: 0.8,
                                 ),
                               ),
-                              child: const Text(
-                                'GUEST PLAYER • NOT BACKED UP',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFFFFD54F),
-                                  letterSpacing: 0.4,
+                              child: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'GUEST PLAYER • NOT BACKED UP',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFFFFD54F),
+                                    letterSpacing: 0.4,
+                                  ),
                                 ),
                               ),
                             ),
@@ -689,38 +742,44 @@ class _SettingsViewState extends State<SettingsView> {
                           ),
                         ],
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 22,
-                            height: 22,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xFF4285F4),
-                            ),
-                            child: const Center(
-                              child: Text(
-                                'G',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 22,
+                                height: 22,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(0xFF4285F4),
+                                ),
+                                child: const Center(
+                                  child: Text(
+                                    'G',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
+                              const SizedBox(width: 10),
+                              const Text(
+                                'SIGN UP / SIGN IN WITH GOOGLE',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF1F2937),
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 10),
-                          const Text(
-                            'SIGN UP / SIGN IN WITH GOOGLE',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF1F2937),
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -739,7 +798,7 @@ class _SettingsViewState extends State<SettingsView> {
             ),
           ),
         ),
-      ).animate().fadeIn(duration: 450.ms).slideY(begin: 0.05, end: 0);
+      );
     });
   }
 
@@ -758,13 +817,20 @@ class _SettingsViewState extends State<SettingsView> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFFB0C4DE),
-              letterSpacing: 1.2,
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                title,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFFB0C4DE),
+                  letterSpacing: 1.2,
+                ),
+              ),
             ),
           ),
         ],
@@ -793,7 +859,7 @@ class _SettingsViewState extends State<SettingsView> {
       child: Column(
         children: children,
       ),
-    ).animate().fadeIn(duration: 500.ms).scale(begin: const Offset(0.98, 0.98));
+    );
   }
 
   /// Switch Row for Audio / Vibration toggles
@@ -1002,30 +1068,37 @@ class _SettingsViewState extends State<SettingsView> {
                 ],
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFF5252).withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: const Color(0xFFFF5252).withValues(alpha: 0.4),
-                  width: 1,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 72),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFF5252).withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: const Color(0xFFFF5252).withValues(alpha: 0.4),
+                    width: 1,
+                  ),
                 ),
-              ),
-              child: const Text(
-                'RESET',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFFFF8A80),
-                  letterSpacing: 0.8,
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'RESET',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFFF8A80),
+                      letterSpacing: 0.8,
+                    ),
+                  ),
                 ),
               ),
             ),
           ],
         ),
       ),
-    ).animate().fadeIn(duration: 500.ms);
+    );
   }
 
   /// Subtle Row Divider

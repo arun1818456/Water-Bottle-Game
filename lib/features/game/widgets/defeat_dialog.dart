@@ -56,7 +56,9 @@ class DefeatDialog extends StatelessWidget {
             ),
           ],
         ),
-        child: Column(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Top Glowing Lock / Stuck Badge
@@ -91,21 +93,24 @@ class DefeatDialog extends StatelessWidget {
             const SizedBox(height: 12),
 
             // Shader Mask Title
-            ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [
-                  Color(0xFFFFD180),
-                  Color(0xFFFFFFFF),
-                  Color(0xFFFF9100),
-                ],
-              ).createShader(bounds),
-              child: const Text(
-                'PUZZLE STUCK!',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  letterSpacing: 1.8,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [
+                    Color(0xFFFFD180),
+                    Color(0xFFFFFFFF),
+                    Color(0xFFFF9100),
+                  ],
+                ).createShader(bounds),
+                child: const Text(
+                  'PUZZLE STUCK!',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: 1.8,
+                  ),
                 ),
               ),
             ),
@@ -123,13 +128,16 @@ class DefeatDialog extends StatelessWidget {
                   width: 1,
                 ),
               ),
-              child: const Text(
-                'NO MATCHING POURS LEFT',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFFFFB74D),
-                  letterSpacing: 1.0,
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'NO MATCHING POURS LEFT',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFFFB74D),
+                    letterSpacing: 1.0,
+                  ),
                 ),
               ),
             ),
@@ -347,6 +355,7 @@ class DefeatDialog extends StatelessWidget {
               ),
             ),
           ],
+          ),
         ),
       ),
     ).animate().scale(duration: 280.ms, curve: Curves.easeOutBack).fadeIn(duration: 220.ms),

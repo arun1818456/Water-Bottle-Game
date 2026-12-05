@@ -74,7 +74,9 @@ class SettingsController extends GetxController {
               ),
             ],
           ),
-          child: Column(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
@@ -125,12 +127,15 @@ class SettingsController extends GetxController {
                           border: Border.all(color: Colors.white24),
                         ),
                         child: const Center(
-                          child: Text(
-                            'Cancel',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white70,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Cancel',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white70,
+                              ),
                             ),
                           ),
                         ),
@@ -156,7 +161,7 @@ class SettingsController extends GetxController {
                         );
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             colors: [Color(0xFFFF5252), Color(0xFFD50000)],
@@ -171,12 +176,15 @@ class SettingsController extends GetxController {
                           ],
                         ),
                         child: const Center(
-                          child: Text(
-                            'Reset All',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Reset All',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
@@ -186,6 +194,7 @@ class SettingsController extends GetxController {
                 ],
               ),
             ],
+            ),
           ),
         ),
       ),
@@ -241,15 +250,21 @@ class SettingsController extends GetxController {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Text(
-                    'Privacy Policy',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
+                  const Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Privacy Policy',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () => Get.back(),
                     child: const Icon(Icons.close_rounded, color: Colors.white70),

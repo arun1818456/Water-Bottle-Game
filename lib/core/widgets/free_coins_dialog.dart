@@ -115,7 +115,9 @@ class _FreeCoinsDialogState extends State<FreeCoinsDialog> {
             ),
           ],
         ),
-        child: Column(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Header Row: Coin Pill + Close Button
@@ -123,7 +125,8 @@ class _FreeCoinsDialogState extends State<FreeCoinsDialog> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 // Coin Pill
-                Container(
+                Flexible(
+                  child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
@@ -157,6 +160,9 @@ class _FreeCoinsDialogState extends State<FreeCoinsDialog> {
                     ],
                   ),
                 ),
+                ),
+
+                const SizedBox(width: 8),
 
                 // Close Button
                 GestureDetector(
@@ -242,17 +248,20 @@ class _FreeCoinsDialogState extends State<FreeCoinsDialog> {
             const SizedBox(height: 16),
 
             // Dialog Title
-            ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [Color(0xFF80E5FF), Color(0xFFFFFFFF), Color(0xFFFFD54F)],
-              ).createShader(bounds),
-              child: const Text(
-                'GET FREE COINS',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.5,
-                  color: Colors.white,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [Color(0xFF80E5FF), Color(0xFFFFFFFF), Color(0xFFFFD54F)],
+                ).createShader(bounds),
+                child: const Text(
+                  'GET FREE COINS',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.5,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
@@ -288,25 +297,28 @@ class _FreeCoinsDialogState extends State<FreeCoinsDialog> {
                     ),
                   ],
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.celebration_rounded,
-                      color: Colors.black,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Awesome! +$_lastEarned Coins Added!',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.celebration_rounded,
                         color: Colors.black,
-                        letterSpacing: 0.3,
+                        size: 20,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Text(
+                        'Awesome! +$_lastEarned Coins Added!',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.black,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ).animate().fadeIn(duration: 350.ms).scale(begin: const Offset(0.9, 0.9)),
             ],
@@ -345,58 +357,62 @@ class _FreeCoinsDialogState extends State<FreeCoinsDialog> {
                     ),
                   ],
                 ),
-                child: _isWatchingAd
-                    ? const Center(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _isWatchingAd
+                        ? const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                ),
                               ),
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              'Loading Video Ad...',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                              SizedBox(width: 10),
+                              Text(
+                                'Loading Video Ad...',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white24,
-                            ),
-                            child: const Icon(
-                              Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
+                            ],
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white24,
+                                ),
+                                child: const Icon(
+                                  Icons.play_arrow_rounded,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              const Text(
+                                'WATCH AD  •  +150 COINS',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 10),
-                          const Text(
-                            'WATCH AD  •  +150 COINS',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                        ],
-                      ),
+                  ),
+                ),
               ),
             ),
 
@@ -410,30 +426,34 @@ class _FreeCoinsDialogState extends State<FreeCoinsDialog> {
                 Get.toNamed('/shop');
               },
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.shopping_bag_outlined,
-                      size: 15,
-                      color: Color(0xFF80D8FF),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Spend Coins in Cosmetic Shop',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: const Color(0xFF80D8FF).withValues(alpha: 0.9),
-                        fontWeight: FontWeight.w700,
-                        decoration: TextDecoration.underline,
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.shopping_bag_outlined,
+                        size: 15,
+                        color: Color(0xFF80D8FF),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Text(
+                        'Spend Coins in Cosmetic Shop',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: const Color(0xFF80D8FF).withValues(alpha: 0.9),
+                          fontWeight: FontWeight.w700,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ],
+          ),
         ),
       ),
     ).animate().fadeIn(duration: 300.ms).scale(begin: const Offset(0.92, 0.92), curve: Curves.easeOutBack);

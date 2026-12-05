@@ -25,8 +25,13 @@ import '../../leaderboard/leaderboard_controller.dart';
 class GameController extends GetxController with GetTickerProviderStateMixin {
   final int initialLevelId;
   final bool isTutorial;
+  final bool fromLevels;
 
-  GameController({this.initialLevelId = 1, this.isTutorial = false});
+  GameController({
+    this.initialLevelId = 1,
+    this.isTutorial = false,
+    this.fromLevels = false,
+  });
 
   // Reactive Game State
   final RxInt levelId = 1.obs;
@@ -80,6 +85,7 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
   Offset _pourTargetOffset = Offset.zero;
   double _targetMouthX = 0.0;
   double _targetMouthY = 0.0;
+  double _targetBottleScale = BottleWidget.displayScale;
 
   late LevelData _originalLevelData;
   late final AnimationController _pourAnimationController;
@@ -94,6 +100,7 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
     _pourAnimationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
+      animationBehavior: AnimationBehavior.preserve,
     );
 
     loadLevel(levelId.value);
@@ -315,7 +322,7 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
       final segmentHeight = 117.0 / capacity;
       final currentVol = target.layers.length.toDouble() + (progress * amountToPour);
       final liquidYLocal = (147.0 - (currentVol * segmentHeight)).clamp(35.0, 135.0) *
-          BottleWidget.displayScale;
+          _targetBottleScale;
 
       streamEnd.value = Offset(_targetMouthX, _targetMouthY + liquidYLocal);
     }
@@ -394,6 +401,7 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
           // Geometry constants below are in the bottle's 58x150 design space;
           // scale them to the bottle's actual on-screen size (including FittedBox) so the pour lines up.
           final s = bottleWidth / BottleWidget.designWidth;
+          _targetBottleScale = s;
 
           // Determine if target bottle is physically to the left of source bottle on screen
           final isTargetLeft = toPos.dx < fromPos.dx;
@@ -440,6 +448,7 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
     _pourTargetOffset = Offset(isTargetLeft ? -40.0 : 40.0, -28.0);
     _targetMouthX = 150.0;
     _targetMouthY = 200.0;
+    _targetBottleScale = BottleWidget.displayScale;
     streamStart.value = const Offset(150, 172);
     streamEnd.value = const Offset(150, 280);
     return isTargetLeft;
@@ -569,7 +578,7 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
             baseCoins: actualCoinsEarned,
             onNextLevel: () => nextLevel(),
             onRestart: () => restartLevel(),
-            onHome: () => isTutorial ? Get.offAllNamed('/home') : Get.back(),
+            onHome: () => goToLevelsFromVictory(),
             showNextLevel: !isTutorial,
             showReplay: !isTutorial,
             isTutorial: isTutorial,
@@ -696,6 +705,16 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
 
   void nextLevel() {
     loadLevel(levelId.value + 1);
+  }
+
+  void goToLevelsFromVictory() {
+    if (isTutorial) {
+      Get.offAllNamed('/home');
+    } else if (fromLevels) {
+      Get.back();
+    } else {
+      Get.offNamed('/levels');
+    }
   }
 
   void openPauseMenu() {

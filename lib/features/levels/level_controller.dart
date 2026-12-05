@@ -19,6 +19,6 @@ class LevelController extends GetxController {
   void onLevelTapped(int levelId) {
     if (!storage.isLevelUnlocked(levelId)) return;
     AudioService.to.playButtonClick();
-    Get.toNamed('/game', arguments: {'levelId': levelId});
+    Get.toNamed('/game', arguments: {'levelId': levelId, 'fromLevels': true});
   }
 }

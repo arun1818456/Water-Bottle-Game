@@ -166,7 +166,8 @@ class _ProfileAuthDialogState extends State<ProfileAuthDialog> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Container(
+                            Flexible(
+                              child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
@@ -177,7 +178,9 @@ class _ProfileAuthDialogState extends State<ProfileAuthDialog> {
                                   color: const Color(0xFF00E5FF).withValues(alpha: 0.5),
                                 ),
                               ),
-                              child: Row(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Container(
@@ -210,7 +213,10 @@ class _ProfileAuthDialogState extends State<ProfileAuthDialog> {
                                   ),
                                 ],
                               ),
+                              ),
                             ),
+                            ),
+                            const SizedBox(width: 8),
                             GestureDetector(
                               onTap: () {
                                 AudioService.to.playButtonClick();
@@ -387,21 +393,24 @@ class _ProfileAuthDialogState extends State<ProfileAuthDialog> {
                                 color: const Color(0xFF00E676).withValues(alpha: 0.6),
                               ),
                             ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.cloud_done_rounded, color: Color(0xFF00E676), size: 15),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Cloud Synced & Active',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF00E676),
-                                    letterSpacing: 0.4,
+                            child: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.cloud_done_rounded, color: Color(0xFF00E676), size: 15),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Cloud Synced & Active',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF00E676),
+                                      letterSpacing: 0.4,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
 
@@ -456,25 +465,31 @@ class _ProfileAuthDialogState extends State<ProfileAuthDialog> {
                                   color: const Color(0xFFFF5252).withValues(alpha: 0.65),
                                 ),
                               ),
-                              child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.logout_rounded,
-                                    color: Color(0xFFFF8A8A),
-                                    size: 16,
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 12),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.logout_rounded,
+                                        color: Color(0xFFFF8A8A),
+                                        size: 16,
+                                      ),
+                                      SizedBox(width: 8),
+                                      Text(
+                                        'Sign Out From Google',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFFFF8A8A),
+                                          letterSpacing: 0.4,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Sign Out From Google',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFFFF8A8A),
-                                      letterSpacing: 0.4,
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -508,13 +523,16 @@ class _ProfileAuthDialogState extends State<ProfileAuthDialog> {
 
                           const SizedBox(height: 18),
 
-                          const Text(
-                            'SIGN IN WITH GOOGLE',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              letterSpacing: 0.8,
+                          const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'SIGN IN WITH GOOGLE',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                                letterSpacing: 0.8,
+                              ),
                             ),
                           ),
 
@@ -582,38 +600,44 @@ class _ProfileAuthDialogState extends State<ProfileAuthDialog> {
                                         ),
                                       ),
                                     )
-                                  : Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Container(
-                                          width: 24,
-                                          height: 24,
-                                          decoration: const BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: Color(0xFF4285F4),
-                                          ),
-                                          child: const Center(
-                                            child: Text(
-                                              'G',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 14,
+                                  : Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Container(
+                                              width: 24,
+                                              height: 24,
+                                              decoration: const BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: Color(0xFF4285F4),
+                                              ),
+                                              child: const Center(
+                                                child: Text(
+                                                  'G',
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.w900,
+                                                    fontSize: 14,
+                                                  ),
+                                                ),
                                               ),
                                             ),
-                                          ),
+                                            const SizedBox(width: 10),
+                                            const Text(
+                                              'CONTINUE WITH GOOGLE',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w900,
+                                                color: Color(0xFF1E293B),
+                                                letterSpacing: 0.8,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        const SizedBox(width: 10),
-                                        const Text(
-                                          'CONTINUE WITH GOOGLE',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w900,
-                                            color: Color(0xFF1E293B),
-                                            letterSpacing: 0.8,
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
                             ),
                           ),
@@ -642,21 +666,29 @@ class _ProfileAuthDialogState extends State<ProfileAuthDialog> {
         children: [
           Icon(icon, color: iconColor, size: 20),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-              color: Colors.white.withValues(alpha: 0.6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+                color: Colors.white.withValues(alpha: 0.6),
+              ),
             ),
           ),
         ],

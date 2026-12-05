@@ -22,13 +22,30 @@ class ShopView extends StatefulWidget {
 
 class _ShopViewState extends State<ShopView> {
   late final ShopController controller;
+  bool _isPopping = false;
 
   @override
   void initState() {
     super.initState();
     controller = Get.isRegistered<ShopController>()
         ? Get.find<ShopController>()
-        : Get.put(ShopController());
+        : Get.put(ShopController(), permanent: true);
+  }
+
+  void _handleBackPressed() {
+    if (_isPopping || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    _isPopping = true;
+    AudioService.to.playButtonClick();
+    if (Get.isSnackbarOpen) {
+      Get.closeAllSnackbars();
+    }
+    Navigator.of(context).maybePop().then((didPop) {
+      if (!didPop && mounted) {
+        _isPopping = false;
+      }
+    });
   }
 
   @override
@@ -90,7 +107,7 @@ class _ShopViewState extends State<ShopView> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           PressableScale(
-            onTap: () => Get.back(),
+            onTap: _handleBackPressed,
             child: Container(
               width: 42,
               height: 42,
@@ -115,35 +132,47 @@ class _ShopViewState extends State<ShopView> {
               ),
             ),
           ),
-          Column(
-            children: [
-              ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [
-                    Color(0xFF80E5FF),
-                    Color(0xFFFFFFFF),
-                    Color(0xFFFFD54F),
-                  ],
-                ).createShader(bounds),
-                child: const Text(
-                  'COSMETIC SHOP',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 2.0,
-                    color: Colors.white,
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [
+                          Color(0xFF80E5FF),
+                          Color(0xFFFFFFFF),
+                          Color(0xFFFFD54F),
+                        ],
+                      ).createShader(bounds),
+                      child: const Text(
+                        'COSMETIC SHOP',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 2.0,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  const Text(
+                    'Customize your bottles & themes',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
-              const Text(
-                'Customize your bottles & themes',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+            ),
           ),
           GestureDetector(
             onTap: () {
@@ -251,25 +280,32 @@ class _ShopViewState extends State<ShopView> {
                           ]
                         : null,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.liquor_rounded,
-                        size: 18,
-                        color: selectedTab == 0 ? Colors.white : Colors.white60,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.liquor_rounded,
+                            size: 18,
+                            color: selectedTab == 0 ? Colors.white : Colors.white60,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Bottle Skins',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: selectedTab == 0 ? Colors.white : Colors.white60,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Bottle Skins',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: selectedTab == 0 ? Colors.white : Colors.white60,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -297,25 +333,32 @@ class _ShopViewState extends State<ShopView> {
                           ]
                         : null,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.wallpaper_rounded,
-                        size: 18,
-                        color: selectedTab == 1 ? Colors.white : Colors.white60,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.wallpaper_rounded,
+                            size: 18,
+                            color: selectedTab == 1 ? Colors.white : Colors.white60,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Themes & BG',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: selectedTab == 1 ? Colors.white : Colors.white60,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Themes & BG',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: selectedTab == 1 ? Colors.white : Colors.white60,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -418,22 +461,19 @@ class _ShopViewState extends State<ShopView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            skin.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        skin.title,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          letterSpacing: 0.3,
                         ),
-                      ],
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -455,24 +495,27 @@ class _ShopViewState extends State<ShopView> {
                             color: const Color(0xFFFFD700).withValues(alpha: 0.4),
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.monetization_on_rounded,
-                              color: Color(0xFFFFD700),
-                              size: 14,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${skin.price} Coins',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w900,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.monetization_on_rounded,
                                 color: Color(0xFFFFD700),
+                                size: 14,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 4),
+                              Text(
+                                '${skin.price} Coins',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFFFD700),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                   ],
@@ -585,22 +628,19 @@ class _ShopViewState extends State<ShopView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            bg.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        bg.title,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          letterSpacing: 0.3,
                         ),
-                      ],
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -622,24 +662,27 @@ class _ShopViewState extends State<ShopView> {
                             color: const Color(0xFFFFD700).withValues(alpha: 0.4),
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.monetization_on_rounded,
-                              color: Color(0xFFFFD700),
-                              size: 14,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${bg.price} Coins',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w900,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.monetization_on_rounded,
                                 color: Color(0xFFFFD700),
+                                size: 14,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 4),
+                              Text(
+                                '${bg.price} Coins',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFFFD700),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                   ],
@@ -708,20 +751,23 @@ class _ShopViewState extends State<ShopView> {
             width: 1.2,
           ),
         ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.check_rounded, color: Color(0xFF00E676), size: 16),
-            SizedBox(width: 4),
-            Text(
-              'Active',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF00E676),
+        child: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.check_rounded, color: Color(0xFF00E676), size: 16),
+              SizedBox(width: 4),
+              Text(
+                'Active',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF00E676),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     } else if (isUnlocked) {
@@ -742,13 +788,16 @@ class _ShopViewState extends State<ShopView> {
               ),
             ],
           ),
-          child: const Text(
-            'EQUIP',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-              letterSpacing: 0.8,
+          child: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'EQUIP',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+                letterSpacing: 0.8,
+              ),
             ),
           ),
         ),
@@ -777,21 +826,24 @@ class _ShopViewState extends State<ShopView> {
               ),
             ],
           ),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.lock_open_rounded, color: Colors.white, size: 14),
-              SizedBox(width: 4),
-              Text(
-                'UNLOCK',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  letterSpacing: 0.8,
+          child: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.lock_open_rounded, color: Colors.white, size: 14),
+                SizedBox(width: 4),
+                Text(
+                  'UNLOCK',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: 0.8,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );

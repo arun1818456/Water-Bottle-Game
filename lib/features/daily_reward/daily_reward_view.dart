@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/services/audio_service.dart';
 import '../../core/widgets/app_screen_background.dart';
 import '../../core/widgets/pressable_scale.dart';
 import '../../core/constants/app_constants.dart';
@@ -18,13 +19,38 @@ class DailyRewardView extends StatefulWidget {
 
 class _DailyRewardViewState extends State<DailyRewardView> {
   late final DailyRewardController controller;
+  bool _isPopping = false;
 
   @override
   void initState() {
     super.initState();
-    controller = Get.isRegistered<DailyRewardController>()
+    final alreadyRegistered = Get.isRegistered<DailyRewardController>();
+    controller = alreadyRegistered
         ? Get.find<DailyRewardController>()
-        : Get.put(DailyRewardController());
+        : Get.put(DailyRewardController(), permanent: true);
+    if (alreadyRegistered) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          controller.checkAndShowStreakBrokenDialog();
+        }
+      });
+    }
+  }
+
+  void _handleBackPressed() {
+    if (_isPopping || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    _isPopping = true;
+    AudioService.to.playButtonClick();
+    if (Get.isSnackbarOpen) {
+      Get.closeAllSnackbars();
+    }
+    Navigator.of(context).maybePop().then((didPop) {
+      if (!didPop && mounted) {
+        _isPopping = false;
+      }
+    });
   }
 
   @override
@@ -74,13 +100,20 @@ class _DailyRewardViewState extends State<DailyRewardView> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Text(
-                                '7-DAY REWARD CALENDAR',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  letterSpacing: 1.2,
+                              const Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    '7-DAY REWARD CALENDAR',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -122,7 +155,7 @@ class _DailyRewardViewState extends State<DailyRewardView> {
         children: [
           // Glass Back Button
           PressableScale(
-            onTap: () => Get.back(),
+            onTap: _handleBackPressed,
             child: Container(
               width: 42,
               height: 42,
@@ -149,76 +182,95 @@ class _DailyRewardViewState extends State<DailyRewardView> {
           ),
 
           // Title
-          Column(
-            children: [
-              ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [
-                    Color(0xFF80E5FF),
-                    Color(0xFFFFFFFF),
-                    Color(0xFFFFD54F),
-                  ],
-                ).createShader(bounds),
-                child: const Text(
-                  'DAILY REWARDS',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 2.0,
-                    color: Colors.white,
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [
+                          Color(0xFF80E5FF),
+                          Color(0xFFFFFFFF),
+                          Color(0xFFFFD54F),
+                        ],
+                      ).createShader(bounds),
+                      child: const Text(
+                        'DAILY REWARDS',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 2.0,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  const Text(
+                    'Log in every day for free coins',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
-              const Text(
-                'Log in every day for free coins',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+            ),
           ),
 
           // Coins Counter Pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF14457F), Color(0xFF0B2B54)],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: const Color(0xFFFFD700).withValues(alpha: 0.6),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFFFD700).withValues(alpha: 0.2),
-                  blurRadius: 8,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 92),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF14457F), Color(0xFF0B2B54)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
                 ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.monetization_on_rounded,
-                  color: Color(0xFFFFD700),
-                  size: 18,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFFFFD700).withValues(alpha: 0.6),
+                  width: 1.2,
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  coins.formatCompact,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFFD700).withValues(alpha: 0.2),
+                    blurRadius: 8,
                   ),
+                ],
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.monetization_on_rounded,
+                      color: Color(0xFFFFD700),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      coins.formatCompact,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ],
@@ -264,37 +316,39 @@ class _DailyRewardViewState extends State<DailyRewardView> {
           Row(
             children: [
               // Icon Badge
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: isBroken
-                        ? [const Color(0xFFE53935), const Color(0xFFB71C1C)]
-                        : [const Color(0xFFFF7043), const Color(0xFFD84315)],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: (isBroken ? const Color(0xFFFF5252) : const Color(0xFFFF5722))
-                          .withValues(alpha: 0.5),
-                      blurRadius: 16,
-                      spreadRadius: 2,
+              RepaintBoundary(
+                child: Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: isBroken
+                          ? [const Color(0xFFE53935), const Color(0xFFB71C1C)]
+                          : [const Color(0xFFFF7043), const Color(0xFFD84315)],
                     ),
-                  ],
-                ),
-                child: Center(
-                  child: isBroken
-                      ? const Text('😢', style: TextStyle(fontSize: 28))
-                      : const Icon(
-                          Icons.local_fire_department_rounded,
-                          color: Colors.white,
-                          size: 32,
-                        ),
-                ),
-              )
-                  .animate(onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true))
-                  .scale(begin: const Offset(0.95, 0.95), end: const Offset(1.06, 1.06), duration: 1200.ms),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (isBroken ? const Color(0xFFFF5252) : const Color(0xFFFF5722))
+                            .withValues(alpha: 0.5),
+                        blurRadius: 16,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: isBroken
+                        ? const Text('😢', style: TextStyle(fontSize: 28))
+                        : const Icon(
+                            Icons.local_fire_department_rounded,
+                            color: Colors.white,
+                            size: 32,
+                          ),
+                  ),
+                )
+                    .animate(onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true))
+                    .scale(begin: const Offset(0.95, 0.95), end: const Offset(1.06, 1.06), duration: 1200.ms),
+              ),
 
               const SizedBox(width: 14),
 
@@ -304,40 +358,54 @@ class _DailyRewardViewState extends State<DailyRewardView> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          isBroken ? 'Streak Broken 😢' : '$streak Day Streak',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              isBroken ? 'Streak Broken 😢' : '$streak Day Streak',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: (isBroken
+                        Flexible(
+                          flex: 0,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: (isBroken
+                                      ? const Color(0xFFFF5252)
+                                      : const Color(0xFFFF5722))
+                                  .withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isBroken
                                     ? const Color(0xFFFF5252)
-                                    : const Color(0xFFFF5722))
-                                .withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isBroken
-                                  ? const Color(0xFFFF5252)
-                                  : const Color(0xFFFF7043),
-                              width: 1,
+                                    : const Color(0xFFFF7043),
+                                width: 1,
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            isBroken
-                                ? 'MISSED 💔'
-                                : (isClaimable ? 'READY' : 'ACTIVE'),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: isBroken
-                                  ? const Color(0xFFFF8A8A)
-                                  : const Color(0xFFFF8A65),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                isBroken
+                                    ? 'MISSED 💔'
+                                    : (isClaimable ? 'READY' : 'ACTIVE'),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: isBroken
+                                      ? const Color(0xFFFF8A8A)
+                                      : const Color(0xFFFF8A65),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -381,70 +449,76 @@ class _DailyRewardViewState extends State<DailyRewardView> {
                 final isCurrent = controller.isDayReadyToClaim(index) ||
                     (!isClaimable && index == activeCycleDay);
 
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isDone
-                            ? const Color(0xFF00E676)
-                            : (isCurrent
-                                ? const Color(0xFFFFD700)
-                                : Colors.white.withValues(alpha: 0.08)),
-                        border: Border.all(
+                return Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
                           color: isDone
-                              ? const Color(0xFF69F0AE)
+                              ? const Color(0xFF00E676)
                               : (isCurrent
-                                  ? Colors.white
-                                  : Colors.white24),
-                          width: isCurrent ? 2 : 1,
+                                  ? const Color(0xFFFFD700)
+                                  : Colors.white.withValues(alpha: 0.08)),
+                          border: Border.all(
+                            color: isDone
+                                ? const Color(0xFF69F0AE)
+                                : (isCurrent
+                                    ? Colors.white
+                                    : Colors.white24),
+                            width: isCurrent ? 2 : 1,
+                          ),
+                          boxShadow: isCurrent
+                              ? [
+                                  BoxShadow(
+                                    color: const Color(0xFFFFD700).withValues(alpha: 0.5),
+                                    blurRadius: 8,
+                                  ),
+                                ]
+                              : (isDone
+                                  ? [
+                                      BoxShadow(
+                                        color: const Color(0xFF00E676).withValues(alpha: 0.4),
+                                        blurRadius: 6,
+                                      ),
+                                    ]
+                                  : null),
                         ),
-                        boxShadow: isCurrent
-                            ? [
-                                BoxShadow(
-                                  color: const Color(0xFFFFD700).withValues(alpha: 0.5),
-                                  blurRadius: 8,
-                                ),
-                              ]
-                            : (isDone
-                                ? [
-                                    BoxShadow(
-                                      color: const Color(0xFF00E676).withValues(alpha: 0.4),
-                                      blurRadius: 6,
-                                    ),
-                                  ]
-                                : null),
+                        child: Center(
+                          child: isDone
+                              ? const Icon(Icons.check, size: 16, color: Color(0xFF00381A))
+                              : (isCurrent
+                                  ? const Icon(Icons.star_rounded, size: 16, color: Color(0xFF5D3F00))
+                                  : Text(
+                                      '${index + 1}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white54,
+                                      ),
+                                    )),
+                        ),
                       ),
-                      child: Center(
-                        child: isDone
-                            ? const Icon(Icons.check, size: 16, color: Color(0xFF00381A))
-                            : (isCurrent
-                                ? const Icon(Icons.star_rounded, size: 16, color: Color(0xFF5D3F00))
-                                : Text(
-                                    '${index + 1}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white54,
-                                    ),
-                                  )),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'D${index + 1}',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w500,
+                            color: isCurrent
+                                ? const Color(0xFFFFD700)
+                                : (isDone ? const Color(0xFF69F0AE) : Colors.white38),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'D${index + 1}',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w500,
-                        color: isCurrent
-                            ? const Color(0xFFFFD700)
-                            : (isDone ? const Color(0xFF69F0AE) : Colors.white38),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 );
               }),
             ),
@@ -463,7 +537,7 @@ class _DailyRewardViewState extends State<DailyRewardView> {
         crossAxisCount: 3,
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
-        childAspectRatio: 0.82,
+        childAspectRatio: 0.78,
       ),
       itemCount: 6,
       itemBuilder: (context, index) {
@@ -554,7 +628,7 @@ class _DailyRewardViewState extends State<DailyRewardView> {
             ),
 
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -569,82 +643,87 @@ class _DailyRewardViewState extends State<DailyRewardView> {
                             : Colors.white.withValues(alpha: 0.08)),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Text(
-                    'Day $dayNumber',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: isToday
-                          ? const Color(0xFF3E2700)
-                          : (isClaimed ? const Color(0xFF69F0AE) : Colors.white70),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Day $dayNumber',
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: isToday
+                            ? const Color(0xFF3E2700)
+                            : (isClaimed ? const Color(0xFF69F0AE) : Colors.white70),
+                      ),
                     ),
                   ),
                 ),
 
                 // Icon / Graphic
-                Center(
-                  child: isClaimed
-                      ? Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(0xFF00E676).withValues(alpha: 0.15),
-                            border: Border.all(
-                              color: const Color(0xFF00E676),
-                              width: 1.5,
+                Flexible(
+                  child: Center(
+                    child: isClaimed
+                        ? Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFF00E676).withValues(alpha: 0.15),
+                              border: Border.all(
+                                color: const Color(0xFF00E676),
+                                width: 1.5,
+                              ),
                             ),
-                          ),
-                          child: const Icon(
-                            Icons.check_rounded,
-                            color: Color(0xFF00E676),
-                            size: 24,
-                          ),
-                        )
-                      : (isToday
-                          ? Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: const RadialGradient(
-                                  colors: [Color(0xFFFFEA79), Color(0xFFFF9800)],
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFFFFD700).withValues(alpha: 0.6),
-                                    blurRadius: 12,
+                            child: const Icon(
+                              Icons.check_rounded,
+                              color: Color(0xFF00E676),
+                              size: 24,
+                            ),
+                          )
+                        : (isToday
+                            ? Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: const RadialGradient(
+                                    colors: [Color(0xFFFFEA79), Color(0xFFFF9800)],
                                   ),
-                                ],
-                              ),
-                              child: const Icon(
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFFFFD700).withValues(alpha: 0.6),
+                                      blurRadius: 12,
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.monetization_on_rounded,
+                                  color: Colors.white,
+                                  size: 28,
+                                ),
+                              )
+                            : const Icon(
                                 Icons.monetization_on_rounded,
-                                color: Colors.white,
-                                size: 28,
-                              ),
-                            )
-                          : const Icon(
-                              Icons.monetization_on_rounded,
-                              color: Color(0xFFFFC107),
-                              size: 34,
-                            )),
+                                color: Color(0xFFFFC107),
+                                size: 34,
+                              )),
+                  ),
                 ),
 
                 // Coin value text
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '+$coins',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                        color: isToday
-                            ? const Color(0xFFFFD700)
-                            : (isClaimed ? Colors.white38 : Colors.white),
-                      ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '+$coins',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: isToday
+                          ? const Color(0xFFFFD700)
+                          : (isClaimed ? Colors.white38 : Colors.white),
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -673,10 +752,12 @@ class _DailyRewardViewState extends State<DailyRewardView> {
     );
 
     if (isToday) {
-      return card
-          .animate(onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true))
-          .scale(begin: const Offset(1.0, 1.0), end: const Offset(1.03, 1.03), duration: 1000.ms)
-          .shimmer(delay: 500.ms, duration: 1200.ms);
+      return RepaintBoundary(
+        child: card
+            .animate(onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true))
+            .scale(begin: const Offset(1.0, 1.0), end: const Offset(1.03, 1.03), duration: 1000.ms)
+            .shimmer(delay: 500.ms, duration: 1200.ms),
+      );
     }
 
     return card.animate().fadeIn(delay: (index * 60).ms, duration: 400.ms).scale(begin: const Offset(0.9, 0.9));
@@ -769,33 +850,39 @@ class _DailyRewardViewState extends State<DailyRewardView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFD700),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Text(
-                        'DAY 7 • MEGA JACKPOT',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF3E2700),
-                          letterSpacing: 0.8,
-                        ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFD700),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'DAY 7 • MEGA JACKPOT',
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF3E2700),
+                        letterSpacing: 0.8,
                       ),
                     ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 5),
-                const Text(
-                  'Grand Weekly Reward',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Grand Weekly Reward',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -810,9 +897,11 @@ class _DailyRewardViewState extends State<DailyRewardView> {
             ),
           ),
 
+          const SizedBox(width: 8),
+
           // Coins Badge
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               color: Colors.black.withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(16),
@@ -821,23 +910,27 @@ class _DailyRewardViewState extends State<DailyRewardView> {
                 width: 1.2,
               ),
             ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.monetization_on_rounded,
-                  color: Color(0xFFFFD700),
-                  size: 20,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '+$coins',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.monetization_on_rounded,
                     color: Color(0xFFFFD700),
+                    size: 18,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 4),
+                  Text(
+                    '+$coins',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFFFD700),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -845,10 +938,12 @@ class _DailyRewardViewState extends State<DailyRewardView> {
     );
 
     if (isToday) {
-      return megaCard
-          .animate(onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true))
-          .shimmer(delay: 400.ms, duration: 1400.ms)
-          .scale(begin: const Offset(1.0, 1.0), end: const Offset(1.02, 1.02), duration: 1000.ms);
+      return RepaintBoundary(
+        child: megaCard
+            .animate(onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true))
+            .shimmer(delay: 400.ms, duration: 1400.ms)
+            .scale(begin: const Offset(1.0, 1.0), end: const Offset(1.02, 1.02), duration: 1000.ms),
+      );
     }
 
     return megaCard.animate().fadeIn(delay: 400.ms, duration: 500.ms).slideY(begin: 0.1, end: 0);
@@ -877,73 +972,82 @@ class _DailyRewardViewState extends State<DailyRewardView> {
         ],
       ),
       child: canClaim
-          ? GestureDetector(
-              onTap: controller.claimTodayReward,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isBroken
-                        ? [
-                            const Color(0xFFFF7043),
-                            const Color(0xFFE65100),
-                            const Color(0xFFBF360C),
-                          ]
-                        : [
-                            const Color(0xFFFFEA79),
-                            const Color(0xFFFF9800),
-                            const Color(0xFFE65100),
-                          ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: isBroken ? const Color(0xFFFF8A65) : const Color(0xFFFFF176),
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFF9800).withValues(alpha: 0.5),
-                      blurRadius: 20,
-                      offset: const Offset(0, 6),
+          ? RepaintBoundary(
+              child: GestureDetector(
+                onTap: controller.claimTodayReward,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: isBroken
+                          ? [
+                              const Color(0xFFFF7043),
+                              const Color(0xFFE65100),
+                              const Color(0xFFBF360C),
+                            ]
+                          : [
+                              const Color(0xFFFFEA79),
+                              const Color(0xFFFF9800),
+                              const Color(0xFFE65100),
+                            ],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
                     ),
-                    const BoxShadow(
-                      color: Color(0xFFBF360C),
-                      offset: Offset(0, 4),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: isBroken ? const Color(0xFFFF8A65) : const Color(0xFFFFF176),
+                      width: 1.5,
                     ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (isBroken)
-                      const Text('😢 ', style: TextStyle(fontSize: 20))
-                    else
-                      const Icon(
-                        Icons.monetization_on_rounded,
-                        color: Colors.white,
-                        size: 26,
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFF9800).withValues(alpha: 0.5),
+                        blurRadius: 20,
+                        offset: const Offset(0, 6),
                       ),
-                    const SizedBox(width: 8),
-                    Text(
-                      isBroken
-                          ? 'RESTART STREAK (+$todayReward COINS)'
-                          : 'CLAIM TODAY\'S REWARD (+$todayReward COINS)',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: 0.8,
+                      const BoxShadow(
+                        color: Color(0xFFBF360C),
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (isBroken)
+                            const Text('😢 ', style: TextStyle(fontSize: 20))
+                          else
+                            const Icon(
+                              Icons.monetization_on_rounded,
+                              color: Colors.white,
+                              size: 26,
+                            ),
+                          const SizedBox(width: 8),
+                          Text(
+                            isBroken
+                                ? 'RESTART STREAK (+$todayReward COINS)'
+                                : 'CLAIM TODAY\'S REWARD (+$todayReward COINS)',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              )
+                  .animate(onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true))
+                  .scale(begin: const Offset(0.98, 0.98), end: const Offset(1.02, 1.02), duration: 900.ms),
             )
-              .animate(onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true))
-              .scale(begin: const Offset(0.98, 0.98), end: const Offset(1.02, 1.02), duration: 900.ms)
           : Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
@@ -964,27 +1068,36 @@ class _DailyRewardViewState extends State<DailyRewardView> {
                     size: 22,
                   ),
                   SizedBox(width: 10),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'TODAY\'S REWARD CLAIMED',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: 0.8,
+                  Flexible(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'TODAY\'S REWARD CLAIMED',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Next reward unlocks tomorrow! 🔥',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
+                        Text(
+                          'Next reward unlocks tomorrow! 🔥',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),

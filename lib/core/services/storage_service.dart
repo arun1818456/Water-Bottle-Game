@@ -46,6 +46,7 @@ class StorageService extends GetxService {
   static const String _keyLastRank = 'asm_last_leaderboard_rank';
   static const String _keyNotificationIndex = 'asm_notification_message_idx';
   static const String _keyGooglePromoShown = 'asm_google_promo_shown';
+  static const String _keyZoomHintShown = 'asm_zoom_hint_shown';
   static const String _keyLastSignedInUid = 'asm_last_signed_in_uid';
   static const String _keyCachedLeaderboard = 'asm_cached_cloud_leaderboard';
 
@@ -576,6 +577,16 @@ class StorageService extends GetxService {
 
   Future<void> setGooglePromoShown() async {
     await _prefs.setBool(_keyGooglePromoShown, true);
+  }
+
+  // --- First-Time Two-Finger Zoom Hint Flag (Local Storage Only) ---
+
+  bool hasZoomHintBeenShown() {
+    return _prefs.getBool(_keyZoomHintShown) ?? false;
+  }
+
+  Future<void> setZoomHintShown() async {
+    await _prefs.setBool(_keyZoomHintShown, true);
   }
 
   // --- Cached Real Firebase Leaderboard (Offline Support) ---

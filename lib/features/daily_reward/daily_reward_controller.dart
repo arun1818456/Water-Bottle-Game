@@ -203,7 +203,9 @@ class _DailyCelebrationDialogState extends State<_DailyCelebrationDialog> {
             ),
           ],
         ),
-        child: Column(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Glowing coin badge
@@ -235,49 +237,55 @@ class _DailyCelebrationDialogState extends State<_DailyCelebrationDialog> {
 
             const SizedBox(height: 20),
 
-            const Text(
-              'REWARD CLAIMED!',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFFFFD700),
-                letterSpacing: 1.5,
+            const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'REWARD CLAIMED!',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFFFFD700),
+                  letterSpacing: 1.5,
+                ),
               ),
             ),
 
             const SizedBox(height: 10),
 
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '+$totalCoins COINS',
-                  style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-                if (_isDoubled) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFF9100),
-                      borderRadius: BorderRadius.circular(10),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '+$totalCoins COINS',
+                    style: const TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      letterSpacing: 1.0,
                     ),
-                    child: const Text(
-                      '2X',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
+                  ),
+                  if (_isDoubled) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFF9100),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Text(
+                        '2X',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
 
             const SizedBox(height: 8),
@@ -314,24 +322,30 @@ class _DailyCelebrationDialogState extends State<_DailyCelebrationDialog> {
                       ),
                     ],
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        _isProcessingAd ? Icons.hourglass_top_rounded : Icons.video_collection_rounded,
-                        color: Colors.white,
-                        size: 22,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _isProcessingAd ? Icons.hourglass_top_rounded : Icons.video_collection_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _isProcessingAd ? 'Loading Ad...' : 'Double Reward (2x)',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        _isProcessingAd ? 'Loading Ad...' : 'Double Reward (2x)',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -363,19 +377,23 @@ class _DailyCelebrationDialogState extends State<_DailyCelebrationDialog> {
                   ],
                 ),
                 child: const Center(
-                  child: Text(
-                    'AWESOME!',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: 1.2,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'AWESOME!',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        letterSpacing: 1.2,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -418,7 +436,9 @@ class _StreakBrokenDialog extends StatelessWidget {
             ),
           ],
         ),
-        child: Column(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Animated Glowing Sad Emoji Circle
@@ -452,17 +472,20 @@ class _StreakBrokenDialog extends StatelessWidget {
             const SizedBox(height: 20),
 
             // Title
-            ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [Color(0xFFFF8A8A), Color(0xFFFF3333)],
-              ).createShader(bounds),
-              child: const Text(
-                'STREAK BROKEN!',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  letterSpacing: 1.5,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [Color(0xFFFF8A8A), Color(0xFFFF3333)],
+                ).createShader(bounds),
+                child: const Text(
+                  'STREAK BROKEN!',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: 1.5,
+                  ),
                 ),
               ),
             ),
@@ -476,12 +499,15 @@ class _StreakBrokenDialog extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFFF5252), width: 1),
               ),
-              child: const Text(
-                'OH NO! DAY MISSED 💔',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFFF8A8A),
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'OH NO! DAY MISSED 💔',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFFF8A8A),
+                  ),
                 ),
               ),
             ),
@@ -504,7 +530,7 @@ class _StreakBrokenDialog extends StatelessWidget {
               onTap: onStartFresh,
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 15),
+                padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFFFF5252), Color(0xFFC62828)],
@@ -525,19 +551,23 @@ class _StreakBrokenDialog extends StatelessWidget {
                   ],
                 ),
                 child: const Center(
-                  child: Text(
-                    'OK, START FRESH (DAY 1)',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: 1.2,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'OK, START FRESH (DAY 1)',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        letterSpacing: 1.2,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ],
+          ),
         ),
       ),
     );

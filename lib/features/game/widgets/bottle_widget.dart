@@ -75,11 +75,13 @@ class _BottleWidgetState extends State<BottleWidget>
     _elevationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 220),
+      animationBehavior: AnimationBehavior.preserve,
     );
 
     _capController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 550),
+      animationBehavior: AnimationBehavior.preserve,
     );
 
     _sparkleBurstController = AnimationController(

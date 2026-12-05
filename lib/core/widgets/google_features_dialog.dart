@@ -84,7 +84,9 @@ class _GoogleFeaturesDialogState extends State<GoogleFeaturesDialog> {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(30),
-          child: Column(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               // Top Header with Close Button
@@ -94,35 +96,40 @@ class _GoogleFeaturesDialogState extends State<GoogleFeaturesDialog> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     // Badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF00E5FF), Color(0xFF2979FF)],
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF00E5FF).withValues(alpha: 0.4),
-                            blurRadius: 8,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF00E5FF), Color(0xFF2979FF)],
                           ),
-                        ],
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.cloud_done_rounded, color: Colors.white, size: 13),
-                          SizedBox(width: 4),
-                          Text(
-                            'CLOUD ACCOUNT',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              letterSpacing: 0.8,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF00E5FF).withValues(alpha: 0.4),
+                              blurRadius: 8,
                             ),
+                          ],
+                        ),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.cloud_done_rounded, color: Colors.white, size: 13),
+                              SizedBox(width: 4),
+                              Text(
+                                'CLOUD ACCOUNT',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                     // Close button
@@ -138,52 +145,65 @@ class _GoogleFeaturesDialogState extends State<GoogleFeaturesDialog> {
               ),
 
               // Hero Illustration / Icon
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF00E5FF), Color(0xFF4285F4)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF4285F4).withValues(alpha: 0.45),
-                      blurRadius: 20,
-                      spreadRadius: 2,
+              Builder(
+                builder: (_) {
+                  final hero = Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF00E5FF), Color(0xFF4285F4)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF4285F4).withValues(alpha: 0.45),
+                          blurRadius: 20,
+                          spreadRadius: 2,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.cloud_sync_rounded,
-                    color: Colors.white,
-                    size: 38,
-                  ),
-                ),
-              ).animate().scale(delay: 100.ms, duration: 400.ms, curve: Curves.easeOutBack),
+                    child: const Center(
+                      child: Icon(
+                        Icons.cloud_sync_rounded,
+                        color: Colors.white,
+                        size: 38,
+                      ),
+                    ),
+                  );
+                  return Get.testMode
+                      ? hero
+                      : hero.animate().scale(delay: 100.ms, duration: 400.ms, curve: Curves.easeOutBack);
+                },
+              ),
 
               const SizedBox(height: 12),
 
               // Title
-              ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [
-                    Color(0xFF80E5FF),
-                    Color(0xFFFFFFFF),
-                    Color(0xFFFFD54F),
-                  ],
-                ).createShader(bounds),
-                child: const Text(
-                  'CONNECT YOUR ACCOUNT',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.2,
-                    color: Colors.white,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ShaderMask(
+                    shaderCallback: (bounds) => const LinearGradient(
+                      colors: [
+                        Color(0xFF80E5FF),
+                        Color(0xFFFFFFFF),
+                        Color(0xFFFFD54F),
+                      ],
+                    ).createShader(bounds),
+                    child: const Text(
+                      'CONNECT YOUR ACCOUNT',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -296,38 +316,44 @@ class _GoogleFeaturesDialogState extends State<GoogleFeaturesDialog> {
                               ),
                             ),
                           )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 24,
-                                height: 24,
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Color(0xFF4285F4),
-                                ),
-                                child: const Center(
-                                  child: Text(
-                                    'G',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w900,
-                                      color: Colors.white,
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Color(0xFF4285F4),
+                                    ),
+                                    child: const Center(
+                                      child: Text(
+                                        'G',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w900,
+                                          color: Colors.white,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
+                                  const SizedBox(width: 10),
+                                  const Text(
+                                    'CONTINUE WITH GOOGLE',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFF1F2937),
+                                      letterSpacing: 0.6,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 10),
-                              const Text(
-                                'CONTINUE WITH GOOGLE',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w900,
-                                  color: Color(0xFF1F2937),
-                                  letterSpacing: 0.6,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                   ),
                 ),
@@ -353,6 +379,7 @@ class _GoogleFeaturesDialogState extends State<GoogleFeaturesDialog> {
 
               const SizedBox(height: 10),
             ],
+            ),
           ),
         ),
       ),

@@ -243,6 +243,15 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
     }
   }
 
+  /// Web OAuth 2.0 Client ID (client_type: 3 in android/app/google-services.json).
+  /// Passing it explicitly prevents release resource shrinking from dropping idToken.
+  static const String _googleWebClientId =
+      '117041960530-dg9dv0f2jbm7s6m7krepso6cnj7en1sl.apps.googleusercontent.com';
+
+  late final GoogleSignIn _googleSignIn = GoogleSignIn(
+    serverClientId: _googleWebClientId,
+  );
+
   /// Direct One-Tap Google Sign-In with Smart Non-Destructive Cloud Merge:
   /// - New user: Backs up current local progress to new cloud profile.
   /// - Existing user: Merges local and cloud progress taking the best levels,
@@ -251,17 +260,22 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
     if (!_isInitialized || _auth == null) {
       return 'Firebase is not initialized yet. Please place google-services.json in android/app/';
     }
+    if (_isSigningIn) {
+      return 'Google Sign-In is already in progress.';
+    }
 
     _isSigningIn = true;
     try {
-      final GoogleSignIn googleSignIn = GoogleSignIn();
-      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
 
       if (googleUser == null) {
         return 'Google Sign-In canceled.';
       }
 
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      if (googleAuth.idToken == null && googleAuth.accessToken == null) {
+        return 'Google Sign-In failed: missing authentication token.';
+      }
 
       final AuthCredential credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
@@ -333,8 +347,7 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
       if (_isCloudDirty && isUserLoggedIn) {
         await syncUserData(force: true);
       }
-      final GoogleSignIn googleSignIn = GoogleSignIn();
-      await googleSignIn.signOut();
+      await _googleSignIn.signOut();
       await _auth?.signOut();
     } catch (e) {
       debugPrint('FirebaseService: signOut error: $e');

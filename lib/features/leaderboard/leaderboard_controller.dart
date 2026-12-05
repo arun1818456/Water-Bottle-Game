@@ -247,13 +247,36 @@ class LeaderboardController extends GetxController {
     }
 
     storage.setLastLeaderboardRank(userRank);
-    leaderboardUsers.assignAll(updatedList);
+    if (!_isSameBoard(leaderboardUsers, updatedList)) {
+      leaderboardUsers.assignAll(updatedList);
+    }
     currentUserRank.value = userRank;
+  }
+
+  bool _isSameBoard(List<LeaderboardUser> a, List<LeaderboardUser> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (x.rank != y.rank ||
+          x.name != y.name ||
+          x.photoUrl != y.photoUrl ||
+          x.countryFlag != y.countryFlag ||
+          x.stars != y.stars ||
+          x.level != y.level ||
+          x.isCurrentUser != y.isCurrentUser) {
+        return false;
+      }
+    }
+    return true;
   }
 
   void onBackPressed() {
     AudioService.to.playButtonClick();
-    Get.back();
+    if (Get.isSnackbarOpen) {
+      Get.closeAllSnackbars();
+    }
+    Get.key.currentState?.maybePop();
   }
 
   Future<void> refreshLeaderboard({bool invalidateCache = false}) {

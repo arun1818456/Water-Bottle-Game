@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
@@ -21,6 +22,8 @@ class LeaderboardView extends StatefulWidget {
 class _LeaderboardViewState extends State<LeaderboardView> {
   late final LeaderboardController controller;
   bool _isSigningIn = false;
+  bool _isPopping = false;
+  Timer? _revisitRefreshTimer;
 
   @override
   void initState() {
@@ -28,14 +31,38 @@ class _LeaderboardViewState extends State<LeaderboardView> {
     final alreadyRegistered = Get.isRegistered<LeaderboardController>();
     controller = alreadyRegistered
         ? Get.find<LeaderboardController>()
-        : Get.put(LeaderboardController());
-    // Revisit: silent refresh so cached data opens instantly without a blocking loader.
-    // First visit: onInit already started the load, so don't fire a duplicate fetch.
+        : Get.put(LeaderboardController(), permanent: true);
+    // Revisit: defer silent refresh until after the route transition settles so cached UI
+    // animates smoothly without mid-transition rebuilds.
     if (alreadyRegistered) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        controller.refreshLeaderboard();
+      _revisitRefreshTimer = Timer(const Duration(milliseconds: 280), () {
+        if (mounted) {
+          controller.refreshLeaderboard();
+        }
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _revisitRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  void _handleBackPressed() {
+    if (_isPopping || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    _isPopping = true;
+    AudioService.to.playButtonClick();
+    if (Get.isSnackbarOpen) {
+      Get.closeAllSnackbars();
+    }
+    Navigator.of(context).maybePop().then((didPop) {
+      if (!didPop && mounted) {
+        _isPopping = false;
+      }
+    });
   }
 
   /// Names from the cloud carry a "(You)" suffix; the UI shows a YOU badge instead.
@@ -150,37 +177,51 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Text(
-                                'GLOBAL STANDINGS',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white70,
-                                  letterSpacing: 1.2,
+                              const Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    'GLOBAL STANDINGS',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white70,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
                                 ),
                               ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: Colors.white12),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.people_alt_rounded, size: 12, color: Color(0xFF00E5FF)),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '${list.length} Players',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                flex: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: Colors.white12),
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.people_alt_rounded, size: 12, color: Color(0xFF00E5FF)),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '${list.length} Players',
+                                          maxLines: 1,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ],
@@ -315,6 +356,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                 photoUrl,
                 width: radius * 2,
                 height: radius * 2,
+                cacheWidth: (radius * 2 * 3).round(),
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => Center(
                   child: avatarEmoji.isNotEmpty
@@ -361,7 +403,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
         children: [
           // Back Button
           PressableScale(
-            onTap: controller.onBackPressed,
+            onTap: _handleBackPressed,
             child: Container(
               width: 42,
               height: 42,
@@ -388,31 +430,43 @@ class _LeaderboardViewState extends State<LeaderboardView> {
           ),
 
           // Two-tone title, consistent with the other screens
-          Column(
-            children: [
-              ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [Color(0xFF80E5FF), Color(0xFFFFFFFF), Color(0xFFFFD54F)],
-                ).createShader(bounds),
-                child: const Text(
-                  'LEADERBOARD',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 2.0,
-                    color: Colors.white,
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [Color(0xFF80E5FF), Color(0xFFFFFFFF), Color(0xFFFFD54F)],
+                      ).createShader(bounds),
+                      child: const Text(
+                        'LEADERBOARD',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 2.0,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  const Text(
+                    'Compete with players worldwide',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
-              const Text(
-                'Compete with players worldwide',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+            ),
           ),
 
           // Profile & Login Action Button
@@ -420,7 +474,9 @@ class _LeaderboardViewState extends State<LeaderboardView> {
             onTap: () {
               AudioService.to.playButtonClick();
               Get.dialog(const ProfileAuthDialog()).then((_) {
-                controller.refreshLeaderboard();
+                if (mounted) {
+                  controller.refreshLeaderboard();
+                }
               });
             },
             child: Container(
@@ -475,24 +531,28 @@ class _LeaderboardViewState extends State<LeaderboardView> {
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          SizedBox(
-            width: 145,
-            child: _buildPodiumColumn(
-              user: top2!,
-              rank: 2,
-              height: 165,
-              accentColor: const Color(0xFFE2E8F0),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 145),
+              child: _buildPodiumColumn(
+                user: top2!,
+                rank: 2,
+                height: 165,
+                accentColor: const Color(0xFFE2E8F0),
+              ),
             ),
           ),
           const SizedBox(width: 14),
-          SizedBox(
-            width: 155,
-            child: _buildPodiumColumn(
-              user: top1,
-              rank: 1,
-              height: 195,
-              accentColor: const Color(0xFFFFD700),
-              isGold: true,
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 155),
+              child: _buildPodiumColumn(
+                user: top1,
+                rank: 1,
+                height: 195,
+                accentColor: const Color(0xFFFFD700),
+                isGold: true,
+              ),
             ),
           ),
         ],
@@ -595,110 +655,125 @@ class _LeaderboardViewState extends State<LeaderboardView> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           // Upper Content: Crown, Avatar, Name & Stars
-          Padding(
-            padding: const EdgeInsets.only(top: 6, left: 6, right: 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Crown / Medal Icon (gold crown gently floats)
-                isGold
-                    ? medal
-                        .animate(onPlay: (c) => c.repeat(reverse: true))
-                        .moveY(begin: 0, end: -3, duration: 1300.ms, curve: Curves.easeInOut)
-                    : medal,
+          Flexible(
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: const EdgeInsets.only(top: 5, left: 6, right: 6, bottom: 2),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Crown / Medal Icon (gold crown gently floats)
+                  isGold
+                      ? RepaintBoundary(
+                          child: medal
+                              .animate(
+                                onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true),
+                              )
+                              .moveY(
+                                begin: 0,
+                                end: -3,
+                                duration: 1300.ms,
+                                curve: Curves.easeInOut,
+                              ),
+                        )
+                      : medal,
 
-                const SizedBox(height: 2),
+                  const SizedBox(height: 2),
 
-                // Google Profile Picture with Glow & Flag Pill
-                Stack(
-                  alignment: Alignment.bottomRight,
-                  clipBehavior: Clip.none,
-                  children: [
-                    _buildUserPhoto(
-                      photoUrl: user.photoUrl,
-                      avatarEmoji: user.avatarEmoji,
-                      radius: isGold ? 24 : 20,
-                      borderColor: accentColor,
-                      borderWidth: isGold ? 2.5 : 1.8,
-                      shadows: [
-                        BoxShadow(
-                          color: accentColor.withValues(alpha: isGold ? 0.6 : 0.35),
-                          blurRadius: isGold ? 14 : 8,
-                        ),
-                      ],
-                    ),
-                    Positioned(
-                      bottom: -2,
-                      right: -3,
-                      child: Container(
-                        padding: const EdgeInsets.all(1.5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0B1F38),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: accentColor, width: 1),
-                        ),
-                        child: Text(
-                          user.countryFlag,
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 4),
-
-                // Player Name
-                Text(
-                  _displayName(user),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: isGold ? 12 : 11,
-                    fontWeight: FontWeight.w900,
-                    color: user.isCurrentUser ? const Color(0xFF00E5FF) : Colors.white,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-
-                const SizedBox(height: 3),
-
-                // Stars Badge Pill
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: const Color(0xFFFFD700).withValues(alpha: 0.5),
-                      width: 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  // Google Profile Picture with Glow & Flag Pill
+                  Stack(
+                    alignment: Alignment.bottomRight,
+                    clipBehavior: Clip.none,
                     children: [
-                      const Icon(Icons.star_rounded, color: Color(0xFFFFD700), size: 12),
-                      const SizedBox(width: 3),
-                      Text(
-                        user.stars.formatCompact,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFFFFD700),
+                      _buildUserPhoto(
+                        photoUrl: user.photoUrl,
+                        avatarEmoji: user.avatarEmoji,
+                        radius: isGold ? 24 : 20,
+                        borderColor: accentColor,
+                        borderWidth: isGold ? 2.5 : 1.8,
+                        shadows: [
+                          BoxShadow(
+                            color: accentColor.withValues(alpha: isGold ? 0.6 : 0.35),
+                            blurRadius: isGold ? 14 : 8,
+                          ),
+                        ],
+                      ),
+                      Positioned(
+                        bottom: -2,
+                        right: -3,
+                        child: Container(
+                          padding: const EdgeInsets.all(1.5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0B1F38),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: accentColor, width: 1),
+                          ),
+                          child: Text(
+                            user.countryFlag,
+                            style: const TextStyle(fontSize: 10),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ),
-              ],
+
+                  const SizedBox(height: 4),
+
+                  // Player Name
+                  Text(
+                    _displayName(user),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: isGold ? 12 : 11,
+                      fontWeight: FontWeight.w900,
+                      color: user.isCurrentUser ? const Color(0xFF00E5FF) : Colors.white,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+
+                  const SizedBox(height: 3),
+
+                  // Stars Badge Pill
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFFFFD700).withValues(alpha: 0.5),
+                        width: 1,
+                      ),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.star_rounded, color: Color(0xFFFFD700), size: 12),
+                          const SizedBox(width: 3),
+                          Text(
+                            user.stars.formatCompact,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFFFFD700),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 
           // 3D Pedestal Base Footing
           Container(
             width: double.infinity,
-            padding: EdgeInsets.symmetric(vertical: isGold ? 6 : 4),
+            padding: EdgeInsets.symmetric(vertical: isGold ? 6 : 4, horizontal: 4),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
@@ -716,33 +791,36 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                 ),
               ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  '$rank',
-                  style: TextStyle(
-                    fontSize: isGold ? 18 : 15,
-                    fontWeight: FontWeight.w900,
-                    color: accentColor,
-                    height: 1.0,
-                    shadows: [
-                      Shadow(color: accentColor.withValues(alpha: 0.7), blurRadius: 8),
-                    ],
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    '$rank',
+                    style: TextStyle(
+                      fontSize: isGold ? 18 : 15,
+                      fontWeight: FontWeight.w900,
+                      color: accentColor,
+                      height: 1.0,
+                      shadows: [
+                        Shadow(color: accentColor.withValues(alpha: 0.7), blurRadius: 8),
+                      ],
+                    ),
                   ),
-                ),
-                Text(
-                  pedestalSuffix,
-                  style: TextStyle(
-                    fontSize: isGold ? 10 : 9,
-                    fontWeight: FontWeight.w900,
-                    color: accentColor.withValues(alpha: 0.85),
-                    letterSpacing: 1.2,
+                  Text(
+                    pedestalSuffix,
+                    style: TextStyle(
+                      fontSize: isGold ? 10 : 9,
+                      fontWeight: FontWeight.w900,
+                      color: accentColor.withValues(alpha: 0.85),
+                      letterSpacing: 1.2,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -755,13 +833,17 @@ class _LeaderboardViewState extends State<LeaderboardView> {
         .slideY(begin: 0.18, end: 0, duration: 550.ms, delay: entranceDelayMs.ms, curve: Curves.easeOutCubic);
 
     // Soft recurring shine across the champion's pedestal
-    return isGold
-        ? animated.animate(onPlay: (c) => c.repeat()).shimmer(
-              delay: 2200.ms,
-              duration: 1400.ms,
-              color: Colors.white.withValues(alpha: 0.18),
-            )
-        : animated;
+    return RepaintBoundary(
+      child: isGold
+          ? animated
+              .animate(onPlay: Get.testMode ? null : (c) => c.repeat())
+              .shimmer(
+                delay: 2200.ms,
+                duration: 1400.ms,
+                color: Colors.white.withValues(alpha: 0.18),
+              )
+          : animated,
+    );
   }
 
   /// Individual Player Row in Standings List
@@ -823,8 +905,8 @@ class _LeaderboardViewState extends State<LeaderboardView> {
         children: [
           // Rank Badge (medal tinted for top 3, cyan for you)
           Container(
-            width: 32,
-            height: 32,
+            width: 28,
+            height: 28,
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: isMe
@@ -861,7 +943,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
             ),
           ),
 
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
 
           // Google Profile Picture & Flag Badge
           Stack(
@@ -870,7 +952,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
               _buildUserPhoto(
                 photoUrl: user.photoUrl,
                 avatarEmoji: user.avatarEmoji,
-                radius: 18,
+                radius: 17,
                 borderColor: isMe
                     ? (hasClimbed ? const Color(0xFF00E676) : const Color(0xFF00E5FF))
                     : Colors.white24,
@@ -903,7 +985,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
             ],
           ),
 
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
 
           // Name & Level
           Expanded(
@@ -929,25 +1011,31 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                       ),
                     ),
                     if (isMe) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: hasClimbed
-                                ? [const Color(0xFF00E676), const Color(0xFF00B0FF)]
-                                : [const Color(0xFF00E5FF), const Color(0xFF0072FF)],
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: hasClimbed
+                                  ? [const Color(0xFF00E676), const Color(0xFF00B0FF)]
+                                  : [const Color(0xFF00E5FF), const Color(0xFF0072FF)],
+                            ),
+                            borderRadius: BorderRadius.circular(6),
                           ),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          hasClimbed
-                              ? '▲ #${controller.previousUserRank.value} → #${user.rank}'
-                              : 'YOU',
-                          style: const TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.black,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              hasClimbed
+                                  ? '▲ #${controller.previousUserRank.value} → #${user.rank}'
+                                  : 'YOU',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.black,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -957,29 +1045,39 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.water_drop_rounded, size: 9, color: accent.withValues(alpha: 0.9)),
-                          const SizedBox(width: 2),
-                          Text(
-                            'Lv ${user.level}',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white.withValues(alpha: 0.7),
+                    Flexible(
+                      flex: 0,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 74),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.water_drop_rounded, size: 9, color: accent.withValues(alpha: 0.9)),
+                                const SizedBox(width: 2),
+                                Text(
+                                  'Lv ${user.level}',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white.withValues(alpha: 0.7),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     // Progress relative to the #1 player's stars
                     Expanded(
                       child: ClipRRect(
@@ -1002,7 +1100,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 6),
                   ],
                 ),
               ],
@@ -1010,35 +1108,42 @@ class _LeaderboardViewState extends State<LeaderboardView> {
           ),
 
           // Stars Counter Pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  const Color(0xFFFFD700).withValues(alpha: 0.15),
-                  const Color(0xFFFF9100).withValues(alpha: 0.08),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: const Color(0xFFFFD700).withValues(alpha: 0.5),
-                width: 1,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.star_rounded, color: Color(0xFFFFD700), size: 15),
-                const SizedBox(width: 4),
-                Text(
-                  user.stars.formatCompact,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFFFFD700),
-                  ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 74),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    const Color(0xFFFFD700).withValues(alpha: 0.15),
+                    const Color(0xFFFF9100).withValues(alpha: 0.08),
+                  ],
                 ),
-              ],
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFFFFD700).withValues(alpha: 0.5),
+                  width: 1,
+                ),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.star_rounded, color: Color(0xFFFFD700), size: 14),
+                    const SizedBox(width: 3),
+                    Text(
+                      user.stars.formatCompact,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFFFD700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
@@ -1047,33 +1152,37 @@ class _LeaderboardViewState extends State<LeaderboardView> {
 
     // If user has climbed rank, play smooth upward slide + glow pulse animation
     if (hasClimbed) {
-      return rowWidget
-          .animate()
-          .slideY(
-            begin: 0.45,
-            end: 0.0,
-            duration: 650.ms,
-            curve: Curves.easeOutCubic,
-          )
-          .scaleXY(
-            begin: 0.94,
-            end: 1.0,
-            duration: 650.ms,
-            curve: Curves.easeOutBack,
-          )
-          .shimmer(
-            delay: 400.ms,
-            duration: 900.ms,
-            color: const Color(0xFF00E676).withValues(alpha: 0.5),
-          );
+      return RepaintBoundary(
+        child: rowWidget
+            .animate()
+            .slideY(
+              begin: 0.45,
+              end: 0.0,
+              duration: 650.ms,
+              curve: Curves.easeOutCubic,
+            )
+            .scaleXY(
+              begin: 0.94,
+              end: 1.0,
+              duration: 650.ms,
+              curve: Curves.easeOutBack,
+            )
+            .shimmer(
+              delay: 400.ms,
+              duration: 900.ms,
+              color: const Color(0xFF00E676).withValues(alpha: 0.5),
+            ),
+      );
     }
 
     // Staggered entrance for the first rows on screen
     final delayMs = (index < 10 ? index : 10) * 45;
-    return rowWidget
-        .animate()
-        .fadeIn(duration: 320.ms, delay: delayMs.ms)
-        .slideX(begin: 0.06, end: 0, duration: 380.ms, delay: delayMs.ms, curve: Curves.easeOutCubic);
+    return RepaintBoundary(
+      child: rowWidget
+          .animate()
+          .fadeIn(duration: 320.ms, delay: delayMs.ms)
+          .slideX(begin: 0.06, end: 0, duration: 380.ms, delay: delayMs.ms, curve: Curves.easeOutCubic),
+    );
   }
 
   /// Sticky Bottom Floating Bar with Current User Placement
@@ -1088,7 +1197,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
 
       return Container(
         margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             colors: [Color(0xFF0F315E), Color(0xFF091C36)],
@@ -1117,46 +1226,53 @@ class _LeaderboardViewState extends State<LeaderboardView> {
         child: Row(
           children: [
             // User Rank Badge (with climb green highlight if improved)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: controller.hasRankClimbed.value
-                      ? [const Color(0xFF00E676), const Color(0xFF00B0FF)]
-                      : [const Color(0xFF00E5FF), const Color(0xFF0072FF)],
-                ),
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: (controller.hasRankClimbed.value
-                            ? const Color(0xFF00E676)
-                            : const Color(0xFF00E5FF))
-                        .withValues(alpha: 0.4),
-                    blurRadius: 8,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 62),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: controller.hasRankClimbed.value
+                        ? [const Color(0xFF00E676), const Color(0xFF00B0FF)]
+                        : [const Color(0xFF00E5FF), const Color(0xFF0072FF)],
                   ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (controller.hasRankClimbed.value) ...[
-                    const Icon(Icons.arrow_upward_rounded, size: 14, color: Colors.black),
-                    const SizedBox(width: 2),
-                  ],
-                  Text(
-                    rank > 0 ? '#$rank' : '--',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.black,
-                      letterSpacing: 0.5,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: (controller.hasRankClimbed.value
+                              ? const Color(0xFF00E676)
+                              : const Color(0xFF00E5FF))
+                          .withValues(alpha: 0.4),
+                      blurRadius: 8,
                     ),
+                  ],
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (controller.hasRankClimbed.value) ...[
+                        const Icon(Icons.arrow_upward_rounded, size: 14, color: Colors.black),
+                        const SizedBox(width: 2),
+                      ],
+                      Text(
+                        rank > 0 ? '#$rank' : '--',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.black,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
 
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
 
             // User Google Profile Picture with Flag
             Stack(
@@ -1164,7 +1280,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
               children: [
                 _buildUserPhoto(
                   photoUrl: myPhotoUrl,
-                  radius: 17,
+                  radius: 16,
                   borderColor: const Color(0xFF00E5FF),
                   borderWidth: 2,
                   shadows: [
@@ -1193,7 +1309,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
               ],
             ),
 
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
 
             // User Info
             Expanded(
@@ -1216,12 +1332,22 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const Text(
-                        '(You)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF00E5FF),
+                      Flexible(
+                        flex: 0,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 44),
+                          child: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '(You)',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF00E5FF),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -1247,31 +1373,40 @@ class _LeaderboardViewState extends State<LeaderboardView> {
               ),
             ),
 
+            const SizedBox(width: 6),
+
             // User Total Stars
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: const Color(0xFFFFD700).withValues(alpha: 0.6),
-                  width: 1,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.star_rounded, color: Color(0xFFFFD700), size: 16),
-                  const SizedBox(width: 4),
-                  Text(
-                    stars.formatCompact,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFFFFD700),
-                    ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 74),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFFFFD700).withValues(alpha: 0.6),
+                    width: 1,
                   ),
-                ],
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.star_rounded, color: Color(0xFFFFD700), size: 15),
+                      const SizedBox(width: 3),
+                      Text(
+                        stars.formatCompact,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFFFFD700),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
@@ -1344,14 +1479,17 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                 ),
               ),
               const SizedBox(height: 20),
-              const Text(
-                'JOIN GLOBAL LEADERBOARD',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  letterSpacing: 1.2,
+              const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'JOIN GLOBAL LEADERBOARD',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: 1.2,
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -1365,13 +1503,13 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                 ),
               ),
               const SizedBox(height: 22),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   _buildFeatureBadge('☁️ Cloud Sync'),
-                  const SizedBox(width: 8),
                   _buildFeatureBadge('🏆 Live Ranks'),
-                  const SizedBox(width: 8),
                   _buildFeatureBadge('⭐ Stars'),
                 ],
               ),
@@ -1439,38 +1577,44 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                             ),
                           ),
                         )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 26,
-                              height: 26,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Color(0xFF4285F4),
-                              ),
-                              child: const Center(
-                                child: Text(
-                                  'G',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 15,
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 26,
+                                  height: 26,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Color(0xFF4285F4),
+                                  ),
+                                  child: const Center(
+                                    child: Text(
+                                      'G',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 15,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                                const SizedBox(width: 12),
+                                const Text(
+                                  'SIGN IN WITH GOOGLE',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFF1E293B),
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 12),
-                            const Text(
-                              'SIGN IN WITH GOOGLE',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF1E293B),
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                 ),
               ),

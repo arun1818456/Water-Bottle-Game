@@ -55,7 +55,9 @@ class PauseDialog extends StatelessWidget {
             ),
           ],
         ),
-        child: Column(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Top Glowing Pause Badge
@@ -90,21 +92,24 @@ class PauseDialog extends StatelessWidget {
             const SizedBox(height: 12),
 
             // Shader Mask Title
-            ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [
-                  Color(0xFF80E5FF),
-                  Color(0xFFFFFFFF),
-                  Color(0xFF00E5FF),
-                ],
-              ).createShader(bounds),
-              child: const Text(
-                'GAME PAUSED',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  letterSpacing: 2.0,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [
+                    Color(0xFF80E5FF),
+                    Color(0xFFFFFFFF),
+                    Color(0xFF00E5FF),
+                  ],
+                ).createShader(bounds),
+                child: const Text(
+                  'GAME PAUSED',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: 2.0,
+                  ),
                 ),
               ),
             ),
@@ -147,47 +152,52 @@ class PauseDialog extends StatelessWidget {
                 ),
               ),
               child: Obx(() => Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _buildAudioSettingToggle(
-                        iconOn: Icons.volume_up_rounded,
-                        iconOff: Icons.volume_off_rounded,
-                        label: 'SOUND',
-                        isEnabled: storage.soundEnabled.value,
-                        onTap: () {
-                          storage.setSoundEnabled(!storage.soundEnabled.value);
-                          AudioService.to.playButtonClick();
-                        },
+                      Expanded(
+                        child: _buildAudioSettingToggle(
+                          iconOn: Icons.volume_up_rounded,
+                          iconOff: Icons.volume_off_rounded,
+                          label: 'SOUND',
+                          isEnabled: storage.soundEnabled.value,
+                          onTap: () {
+                            storage.setSoundEnabled(!storage.soundEnabled.value);
+                            AudioService.to.playButtonClick();
+                          },
+                        ),
                       ),
                       Container(
                         width: 1,
                         height: 36,
                         color: Colors.white.withValues(alpha: 0.1),
                       ),
-                      _buildAudioSettingToggle(
-                        iconOn: Icons.music_note_rounded,
-                        iconOff: Icons.music_off_rounded,
-                        label: 'MUSIC',
-                        isEnabled: storage.musicEnabled.value,
-                        onTap: () {
-                          storage.setMusicEnabled(!storage.musicEnabled.value);
-                          AudioService.to.playButtonClick();
-                        },
+                      Expanded(
+                        child: _buildAudioSettingToggle(
+                          iconOn: Icons.music_note_rounded,
+                          iconOff: Icons.music_off_rounded,
+                          label: 'MUSIC',
+                          isEnabled: storage.musicEnabled.value,
+                          onTap: () {
+                            storage.setMusicEnabled(!storage.musicEnabled.value);
+                            AudioService.to.playButtonClick();
+                          },
+                        ),
                       ),
                       Container(
                         width: 1,
                         height: 36,
                         color: Colors.white.withValues(alpha: 0.1),
                       ),
-                      _buildAudioSettingToggle(
-                        iconOn: Icons.vibration_rounded,
-                        iconOff: Icons.smartphone_rounded,
-                        label: 'VIBE',
-                        isEnabled: storage.vibrationEnabled.value,
-                        onTap: () {
-                          storage.setVibrationEnabled(!storage.vibrationEnabled.value);
-                          AudioService.to.playButtonClick();
-                        },
+                      Expanded(
+                        child: _buildAudioSettingToggle(
+                          iconOn: Icons.vibration_rounded,
+                          iconOff: Icons.smartphone_rounded,
+                          label: 'VIBE',
+                          isEnabled: storage.vibrationEnabled.value,
+                          onTap: () {
+                            storage.setVibrationEnabled(!storage.vibrationEnabled.value);
+                            AudioService.to.playButtonClick();
+                          },
+                        ),
                       ),
                     ],
                   )),
@@ -220,25 +230,31 @@ class PauseDialog extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.play_arrow_rounded,
-                      color: Color(0xFF001E3C),
-                      size: 24,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.play_arrow_rounded,
+                          color: Color(0xFF001E3C),
+                          size: 24,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'RESUME GAME',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF001E3C),
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ],
                     ),
-                    SizedBox(width: 8),
-                    Text(
-                      'RESUME GAME',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF001E3C),
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -269,25 +285,31 @@ class PauseDialog extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.refresh_rounded,
-                      color: Color(0xFFFFB300),
-                      size: 20,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.refresh_rounded,
+                          color: Color(0xFFFFB300),
+                          size: 20,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'RESTART LEVEL',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ],
                     ),
-                    SizedBox(width: 8),
-                    Text(
-                      'RESTART LEVEL',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -318,29 +340,36 @@ class PauseDialog extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.home_rounded,
-                      color: Color(0xFFB388FF),
-                      size: 20,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.home_rounded,
+                          color: Color(0xFFB388FF),
+                          size: 20,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'MAIN MENU',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ],
                     ),
-                    SizedBox(width: 8),
-                    Text(
-                      'MAIN MENU',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ],
+          ),
         ),
       ),
     ).animate().scale(duration: 280.ms, curve: Curves.easeOutBack).fadeIn(duration: 220.ms);
@@ -391,13 +420,17 @@ class PauseDialog extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              color: isEnabled ? const Color(0xFF80D8FF) : Colors.white38,
-              letterSpacing: 0.8,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: isEnabled ? const Color(0xFF80D8FF) : Colors.white38,
+                letterSpacing: 0.8,
+              ),
             ),
           ),
         ],

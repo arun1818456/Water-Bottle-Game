@@ -11,16 +11,27 @@ import '../constants/app_images.dart';
 class AppScreenBackground extends StatelessWidget {
   const AppScreenBackground({super.key});
 
+  /// Downsampled decode width for the blurred backdrop so GPU blur and route
+  /// transitions remain smooth on all devices.
+  static const int backdropCacheWidth = 240;
+
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // Soft-focus artwork
-        ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18, tileMode: TileMode.clamp),
-          child: Image.asset(AppImages.backGround, fit: BoxFit.cover),
-        ),
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Soft-focus artwork (downsampled before blur to avoid full-res raster stalls)
+          ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 5, sigmaY: 5, tileMode: TileMode.clamp),
+            child: Image.asset(
+              AppImages.backGround,
+              fit: BoxFit.cover,
+              cacheWidth: backdropCacheWidth,
+              filterQuality: FilterQuality.medium,
+              gaplessPlayback: true,
+            ),
+          ),
 
         // Deep-ocean glass tint
         DecoratedBox(
@@ -55,6 +66,7 @@ class AppScreenBackground extends StatelessWidget {
           child: _GlowOrb(size: 300, color: Color(0xFF2979FF), alpha: 0.08),
         ),
       ],
+      ),
     );
   }
 }

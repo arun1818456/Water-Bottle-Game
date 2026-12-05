@@ -139,38 +139,45 @@ class CartoonStreakBadge extends StatelessWidget {
             Positioned(
               left: 16,
               bottom: -9,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isBroken
-                        ? const [Color(0xFFFF8A8A), Color(0xFFE53935)]
-                        : const [Color(0xFFFFE44D), Color(0xFFF59E0B)],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isBroken
-                        ? const Color(0xFF7F1D1D)
-                        : const Color(0xFF9A5200),
-                    width: 1.3,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      offset: const Offset(0, 2),
-                      blurRadius: 3,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 88),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: isBroken
+                          ? const [Color(0xFFFF8A8A), Color(0xFFE53935)]
+                          : const [Color(0xFFFFE44D), Color(0xFFF59E0B)],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
                     ),
-                  ],
-                ),
-                child: Text(
-                  isBroken ? 'Streak Lost' : 'Day Streak',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w900,
-                    color: isBroken ? Colors.white : const Color(0xFF2D1600),
-                    height: 1.15,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isBroken
+                          ? const Color(0xFF7F1D1D)
+                          : const Color(0xFF9A5200),
+                      width: 1.3,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.3),
+                        offset: const Offset(0, 2),
+                        blurRadius: 3,
+                      ),
+                    ],
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      isBroken ? 'Streak Lost' : 'Day Streak',
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                        color: isBroken ? Colors.white : const Color(0xFF2D1600),
+                        height: 1.15,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -429,35 +436,38 @@ class CartoonLeaderboardPill extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 17,
-              height: 17,
-              child: CustomPaint(painter: _CartoonTrophyPainter()),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              'Leaderboard',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
-                shadows: cartoonTextOutline(
-                  strokeColor: const Color(0xFF061E4D),
-                  strokeWidth: 1.2,
-                  shadowOffsetY: 1.4,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 17,
+                height: 17,
+                child: CustomPaint(painter: _CartoonTrophyPainter()),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Leaderboard',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                  shadows: cartoonTextOutline(
+                    strokeColor: const Color(0xFF061E4D),
+                    strokeWidth: 1.2,
+                    shadowOffsetY: 1.4,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 2),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: Color(0xFFFFD038),
-              size: 16,
-            ),
-          ],
+              const SizedBox(width: 2),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: Color(0xFFFFD038),
+                size: 16,
+              ),
+            ],
+          ),
         ),
       ),
     );

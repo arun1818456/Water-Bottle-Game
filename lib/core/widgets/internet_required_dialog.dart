@@ -73,7 +73,9 @@ class InternetRequiredDialog extends StatelessWidget {
             ),
           ],
         ),
-        child: Column(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Glowing Offline Icon Badge
@@ -108,22 +110,25 @@ class InternetRequiredDialog extends StatelessWidget {
             const SizedBox(height: 14),
 
             // Title
-            ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [
-                  Color(0xFFFFD180),
-                  Color(0xFFFFFFFF),
-                  Color(0xFFFF9100),
-                ],
-              ).createShader(bounds),
-              child: Text(
-                title.toUpperCase(),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  letterSpacing: 1.5,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [
+                    Color(0xFFFFD180),
+                    Color(0xFFFFFFFF),
+                    Color(0xFFFF9100),
+                  ],
+                ).createShader(bounds),
+                child: Text(
+                  title.toUpperCase(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: 1.5,
+                  ),
                 ),
               ),
             ),
@@ -191,19 +196,23 @@ class InternetRequiredDialog extends StatelessWidget {
                   ],
                 ),
                 child: const Center(
-                  child: Text(
-                    'GOT IT',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: 1.5,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'GOT IT',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: 1.5,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ],
+          ),
         ),
       ),
     );

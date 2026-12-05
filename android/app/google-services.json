@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "117041960530-2gn34vou3a7jrt83gbra6ka1035odbe2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aruninnovationstudio.water_bottle_ais",
+            "certificate_hash": "09751955cc91679baf70491061b548a256977ab5"
+          }
+        },
+        {
           "client_id": "117041960530-blpuj4i3c3qfc9hd19cbu0ib7ljdgio9.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
@@ -22,15 +30,7 @@
           }
         },
         {
-          "client_id": "117041960530-geadui6h3mmjk335jpctoisijmvn70su.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.aruninnovationstudio.water_bottle_ais",
-            "certificate_hash": "7d94c64611ced5ae99521efada704a61bed136fa"
-          }
-        },
-        {
-          "client_id": "117041960530-dg9dv0f2jbm7s6m7krepso6cnj7en1sl.apps.googleusercontent.com",
+          "client_id": "117041960530-vnusin6mvancnj9044omn2r4t2t8igf2.apps.googleusercontent.com",
           "client_type": 3
         }
       ],

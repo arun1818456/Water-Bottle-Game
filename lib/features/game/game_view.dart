@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -18,8 +19,14 @@ import 'widgets/pour_stream_overlay.dart';
 class GameView extends StatefulWidget {
   final int? levelId;
   final bool isTutorial;
+  final bool fromLevels;
 
-  const GameView({super.key, this.levelId, this.isTutorial = false});
+  const GameView({
+    super.key,
+    this.levelId,
+    this.isTutorial = false,
+    this.fromLevels = false,
+  });
 
   @override
   State<GameView> createState() => _GameViewState();
@@ -28,6 +35,18 @@ class GameView extends StatefulWidget {
 class _GameViewState extends State<GameView> {
   late final GameController controller;
   bool _isExitDialogOpen = false;
+
+  // Two-finger pinch-to-zoom state
+  final TransformationController _zoomController = TransformationController();
+  final Set<int> _activePointers = <int>{};
+  Matrix4 _lastValidZoomMatrix = Matrix4.identity();
+  double _currentZoomScale = 1.0;
+  bool _suppressTapAfterPinch = false;
+
+  // First-time two-finger zoom hint state (persisted locally in StorageService)
+  bool _showZoomHint = false;
+  Timer? _zoomHintTimer;
+  Worker? _levelChangeWorker;
 
   @override
   void initState() {
@@ -39,15 +58,54 @@ class _GameViewState extends State<GameView> {
     controller = Get.put(GameController(
       initialLevelId: effectiveLevelId,
       isTutorial: widget.isTutorial,
+      fromLevels: widget.fromLevels,
     ));
+
+    _levelChangeWorker = ever(controller.levelId, (_) => _resetZoom());
+
+    if (!widget.isTutorial && !StorageService.to.hasZoomHintBeenShown()) {
+      _showZoomHint = true;
+      StorageService.to.setZoomHintShown();
+      _zoomHintTimer = Timer(const Duration(seconds: 7), () {
+        if (mounted && _showZoomHint) {
+          setState(() {
+            _showZoomHint = false;
+          });
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
+    _zoomHintTimer?.cancel();
+    _levelChangeWorker?.dispose();
+    _zoomController.dispose();
     if (Get.isRegistered<GameController>()) {
       Get.delete<GameController>();
     }
     super.dispose();
+  }
+
+  void _resetZoom() {
+    _zoomController.value = Matrix4.identity();
+    _lastValidZoomMatrix = Matrix4.identity();
+    if (_currentZoomScale != 1.0 && mounted) {
+      setState(() {
+        _currentZoomScale = 1.0;
+      });
+    } else {
+      _currentZoomScale = 1.0;
+    }
+  }
+
+  void _dismissZoomHint() {
+    _zoomHintTimer?.cancel();
+    if (_showZoomHint && mounted) {
+      setState(() {
+        _showZoomHint = false;
+      });
+    }
   }
 
   Future<void> _handleBackPress() async {
@@ -137,33 +195,141 @@ class _GameViewState extends State<GameView> {
 
                     const SizedBox(height: 4),
 
-                    // Middle Bottles Board with floating glass stage platform (positioned higher & fully responsive)
+                    // Middle Bottles Board with 2-finger pinch zoom & floating glass stage platform
                     Expanded(
-                      child: Align(
-                        alignment: const Alignment(0.0, -0.35),
-                        child: SingleChildScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.topCenter,
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  // Glowing frosted glass pedestal platform beneath the bottles
-                                  _buildBoardPedestal(currentBg),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          return Listener(
+                            behavior: HitTestBehavior.translucent,
+                            onPointerDown: (event) {
+                              _activePointers.add(event.pointer);
+                              if (_activePointers.length >= 2) {
+                                _suppressTapAfterPinch = true;
+                                if (_showZoomHint) {
+                                  _dismissZoomHint();
+                                }
+                              }
+                              if (mounted) setState(() {});
+                            },
+                            onPointerUp: (event) {
+                              _activePointers.remove(event.pointer);
+                              if (_activePointers.isEmpty && _suppressTapAfterPinch) {
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  _suppressTapAfterPinch = false;
+                                });
+                              }
+                              if (mounted) setState(() {});
+                            },
+                            onPointerCancel: (event) {
+                              _activePointers.remove(event.pointer);
+                              if (_activePointers.isEmpty && _suppressTapAfterPinch) {
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  _suppressTapAfterPinch = false;
+                                });
+                              }
+                              if (mounted) setState(() {});
+                            },
+                            child: InteractiveViewer(
+                              transformationController: _zoomController,
+                              clipBehavior: Clip.hardEdge,
+                              minScale: 0.5,
+                              maxScale: 2.5,
+                              trackpadScrollCausesScale: false,
+                              panEnabled: _activePointers.length >= 2 ||
+                                  (_currentZoomScale - 1.0).abs() > 0.01,
+                              scaleEnabled: !controller.isPouring.value &&
+                                  !controller.isGameWon.value,
+                              boundaryMargin: EdgeInsets.symmetric(
+                                horizontal: constraints.maxWidth * 0.5,
+                                vertical: constraints.maxHeight * 0.5,
+                              ),
+                              onInteractionStart: (_) {
+                                _lastValidZoomMatrix = Matrix4.copy(_zoomController.value);
+                              },
+                              onInteractionUpdate: (details) {
+                                final pointerCount =
+                                    _activePointers.length > details.pointerCount
+                                        ? _activePointers.length
+                                        : details.pointerCount;
+                                if (pointerCount < 2) {
+                                  final currentScale =
+                                      _zoomController.value.getMaxScaleOnAxis();
+                                  final lastScale =
+                                      _lastValidZoomMatrix.getMaxScaleOnAxis();
+                                  if ((currentScale - lastScale).abs() > 0.001) {
+                                    _zoomController.value =
+                                        Matrix4.copy(_lastValidZoomMatrix);
+                                    return;
+                                  }
+                                } else if (_showZoomHint) {
+                                  _dismissZoomHint();
+                                }
 
-                                  // Bottles Grid
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-                                    child: _buildBottlesGrid(controller, currentSkin),
+                                _lastValidZoomMatrix =
+                                    Matrix4.copy(_zoomController.value);
+                                final newScale =
+                                    _zoomController.value.getMaxScaleOnAxis();
+                                if ((newScale - _currentZoomScale).abs() > 0.01) {
+                                  setState(() {
+                                    _currentZoomScale = newScale;
+                                  });
+                                }
+                              },
+                              onInteractionEnd: (_) {
+                                final scale =
+                                    _zoomController.value.getMaxScaleOnAxis();
+                                if ((scale - 1.0).abs() <= 0.03) {
+                                  _resetZoom();
+                                } else {
+                                  _lastValidZoomMatrix =
+                                      Matrix4.copy(_zoomController.value);
+                                  if ((scale - _currentZoomScale).abs() > 0.01 &&
+                                      mounted) {
+                                    setState(() {
+                                      _currentZoomScale = scale;
+                                    });
+                                  }
+                                }
+                              },
+                              child: SizedBox(
+                                width: constraints.maxWidth,
+                                height: constraints.maxHeight,
+                                child: Align(
+                                  alignment: const Alignment(0.0, -0.35),
+                                  child: SingleChildScrollView(
+                                    physics: (_activePointers.length >= 2 ||
+                                            (_currentZoomScale - 1.0).abs() > 0.01)
+                                        ? const NeverScrollableScrollPhysics()
+                                        : const BouncingScrollPhysics(),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, vertical: 4),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.topCenter,
+                                        child: Stack(
+                                          alignment: Alignment.center,
+                                          children: [
+                                            // Glowing frosted glass pedestal platform beneath the bottles
+                                            _buildBoardPedestal(currentBg),
+
+                                            // Bottles Grid
+                                            Padding(
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 16, vertical: 20),
+                                              child: _buildBottlesGrid(
+                                                  controller, currentSkin),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                ],
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
                     ),
 
@@ -172,17 +338,22 @@ class _GameViewState extends State<GameView> {
                   ],
                 ),
 
-                // Active Pour Stream Layer
-                PourStreamOverlay(
-                  startPoint: controller.streamStart.value,
-                  endPoint: controller.streamEnd.value,
-                  colorId: controller.streamColor.value,
-                  streamProgress: controller.streamProgress.value,
-                ),
+                // Active Pour Stream Layer (isolated Obx so only stream repaints per frame)
+                Obx(() => PourStreamOverlay(
+                      startPoint: controller.streamStart.value,
+                      endPoint: controller.streamEnd.value,
+                      colorId: controller.streamColor.value,
+                      streamProgress: controller.streamProgress.value,
+                    )),
 
-                // Active Pouring Bottle Overlay (ALWAYS ON TOP OF ALL BOTTLES)
-                if (controller.isPouring.value && controller.pouringSourceIndex.value >= 0)
-                  _buildPouringBottleOverlay(controller, currentSkin),
+                // Active Pouring Bottle Overlay (isolated Obx, ALWAYS ON TOP OF ALL BOTTLES)
+                Obx(() {
+                  if (!controller.isPouring.value ||
+                      controller.pouringSourceIndex.value < 0) {
+                    return const SizedBox.shrink();
+                  }
+                  return _buildPouringBottleOverlay(controller, currentSkin);
+                }),
 
                 // Victory Confetti Layer
                 if (controller.showCelebration.value)
@@ -194,6 +365,13 @@ class _GameViewState extends State<GameView> {
 
                 if (widget.isTutorial)
                   _buildTutorialGuide(controller),
+
+                if (_showZoomHint &&
+                    !widget.isTutorial &&
+                    !controller.showDifficultySplash.value)
+                  _TwoFingerZoomHintOverlay(
+                    onDismiss: _dismissZoomHint,
+                  ),
               ],
             ),
           ),
@@ -584,6 +762,7 @@ class _GameViewState extends State<GameView> {
                 ),
                 child: Text(
                   badge,
+                  textScaler: TextScaler.noScaling,
                   style: const TextStyle(
                     fontSize: 8,
                     fontWeight: FontWeight.w900,
@@ -685,60 +864,71 @@ class _GameViewState extends State<GameView> {
     );
   }
 
-  /// Bottle Item with full physics/animation parameters preserved
+  /// Bottle Item with isolated Obx so only active bottles rebuild during pour
   Widget _buildBottleItem(GameController controller, int index, String skinType) {
-    final bottle = controller.bottles[index];
-    final isSelected = controller.selectedBottleIndex.value == index;
-    final isHintSource = controller.hintSourceIndex.value == index;
-    final isHintTarget = controller.hintTargetIndex.value == index;
-    final isPouringSource = controller.pouringSourceIndex.value == index;
-    final isPouringTarget = controller.pouringTargetIndex.value == index;
+    return Obx(() {
+      if (index >= controller.bottles.length) {
+        return const SizedBox.shrink();
+      }
+      final bottle = controller.bottles[index];
+      final isSelected = controller.selectedBottleIndex.value == index;
+      final isHintSource = controller.hintSourceIndex.value == index;
+      final isHintTarget = controller.hintTargetIndex.value == index;
+      final isPouringSource = controller.pouringSourceIndex.value == index;
+      final isPouringTarget = controller.pouringTargetIndex.value == index;
+      final isColorblind = controller.isColorblindMode.value;
 
-    if (isPouringSource) {
-      // Hide source bottle in grid during pour because it is painted
-      // in front via _buildPouringBottleOverlay to guarantee Z-index!
-      return Visibility(
-        visible: false,
-        maintainSize: true,
-        maintainAnimation: true,
-        maintainState: true,
-        child: BottleWidget(
-          key: controller.getBottleKey(index),
-          bottle: bottle,
-          index: index,
-          isSelected: false,
-          skinType: skinType,
-          isColorblindMode: controller.isColorblindMode.value,
-          onTap: () {},
-        ),
+      if (isPouringSource) {
+        // Hide source bottle in grid during pour because it is painted
+        // in front via _buildPouringBottleOverlay to guarantee Z-index!
+        return Visibility(
+          visible: false,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: BottleWidget(
+            key: controller.getBottleKey(index),
+            bottle: bottle,
+            index: index,
+            isSelected: false,
+            skinType: skinType,
+            isColorblindMode: isColorblind,
+            onTap: () {},
+          ),
+        );
+      }
+
+      final fillAmount = isPouringTarget
+          ? controller.streamProgress.value * controller.pouringAmount.value
+          : 0.0;
+      final fillColor = isPouringTarget ? controller.streamColor.value : null;
+
+      return BottleWidget(
+        key: controller.getBottleKey(index),
+        bottle: bottle,
+        index: index,
+        isSelected: isSelected,
+        isHintSource: isHintSource,
+        isHintTarget: isHintTarget,
+        skinType: skinType,
+        fillAmount: fillAmount,
+        fillColor: fillColor,
+        isColorblindMode: isColorblind,
+        onTap: () {
+          if (_activePointers.length >= 2 || _suppressTapAfterPinch) return;
+          controller.onBottleTapped(index);
+        },
       );
-    }
-
-    final fillAmount = isPouringTarget
-        ? controller.streamProgress.value * controller.pouringAmount.value
-        : 0.0;
-    final fillColor = isPouringTarget ? controller.streamColor.value : null;
-
-    return BottleWidget(
-      key: controller.getBottleKey(index),
-      bottle: bottle,
-      index: index,
-      isSelected: isSelected,
-      isHintSource: isHintSource,
-      isHintTarget: isHintTarget,
-      skinType: skinType,
-      fillAmount: fillAmount,
-      fillColor: fillColor,
-      isColorblindMode: controller.isColorblindMode.value,
-      onTap: () => controller.onBottleTapped(index),
-    );
+    });
   }
 
   /// Renders the pouring bottle in a top-level Stack overlay to guarantee
   /// it is always drawn in front of the target bottle and all other grid bottles.
   Widget _buildPouringBottleOverlay(GameController controller, String skinType) {
     final fromIdx = controller.pouringSourceIndex.value;
-    if (fromIdx < 0) return const SizedBox.shrink();
+    if (fromIdx < 0 || fromIdx >= controller.bottles.length) {
+      return const SizedBox.shrink();
+    }
 
     final bottleKey = controller.getBottleKey(fromIdx);
     final context = bottleKey.currentContext;
@@ -747,7 +937,13 @@ class _GameViewState extends State<GameView> {
 
     final renderBox = context.findRenderObject() as RenderBox?;
     final stackBox = stackContext.findRenderObject() as RenderBox?;
-    if (renderBox == null || stackBox == null) return const SizedBox.shrink();
+    if (renderBox == null ||
+        stackBox == null ||
+        !renderBox.attached ||
+        !stackBox.attached ||
+        !renderBox.hasSize) {
+      return const SizedBox.shrink();
+    }
 
     final globalPos = renderBox.localToGlobal(Offset.zero);
     final localPos = stackBox.globalToLocal(globalPos);
@@ -894,7 +1090,9 @@ class _ExitGameDialog extends StatelessWidget {
             ),
           ],
         ),
-        child: Column(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
@@ -915,13 +1113,16 @@ class _ExitGameDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              isTutorial ? 'Exit Tutorial?' : 'Exit Level?',
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
-                letterSpacing: 0.6,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                isTutorial ? 'Exit Tutorial?' : 'Exit Level?',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                  letterSpacing: 0.6,
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -946,7 +1147,7 @@ class _ExitGameDialog extends StatelessWidget {
                       Get.back(result: false);
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [Color(0xFF00E5FF), Color(0xFF0088FF)],
@@ -961,12 +1162,15 @@ class _ExitGameDialog extends StatelessWidget {
                         ],
                       ),
                       child: const Center(
-                        child: Text(
-                          'Continue',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF001E3C),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Continue',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF001E3C),
+                            ),
                           ),
                         ),
                       ),
@@ -981,7 +1185,7 @@ class _ExitGameDialog extends StatelessWidget {
                       Get.back(result: true);
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFF5252).withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(16),
@@ -990,12 +1194,15 @@ class _ExitGameDialog extends StatelessWidget {
                         ),
                       ),
                       child: const Center(
-                        child: Text(
-                          'Exit',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFFFF8A8A),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Exit',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFFFF8A8A),
+                            ),
                           ),
                         ),
                       ),
@@ -1005,6 +1212,7 @@ class _ExitGameDialog extends StatelessWidget {
               ],
             ),
           ],
+          ),
         ),
       ),
     ).animate().scale(duration: 240.ms, curve: Curves.easeOutBack).fadeIn(duration: 180.ms);
@@ -1099,67 +1307,73 @@ Widget _buildDifficultySplash(String difficultyText) {
       : Colors.orangeAccent;
 
   return Center(
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 20),
-      decoration: BoxDecoration(
-        color: Colors.black87,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: glowColor.withValues(alpha: 0.6),
-            blurRadius: 30,
-            spreadRadius: 10,
-          ),
-        ],
-        border: Border.all(color: glowColor, width: 2),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.warning_rounded,
-            color: glowColor,
-            size: 48,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+        decoration: BoxDecoration(
+          color: Colors.black87,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: glowColor.withValues(alpha: 0.6),
+              blurRadius: 30,
+              spreadRadius: 10,
+            ),
+          ],
+          border: Border.all(color: glowColor, width: 2),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.warning_rounded,
+              color: glowColor,
+              size: 48,
+            )
+                .animate(onPlay: (controller) => controller.repeat(reverse: true))
+                .scale(begin: const Offset(1, 1), end: const Offset(1.2, 1.2), duration: 400.ms),
+            const SizedBox(height: 12),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                difficultyText.toUpperCase(),
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                  letterSpacing: 2,
+                  shadows: [
+                    Shadow(color: glowColor, blurRadius: 10),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Be Careful!',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: Colors.white70,
+                letterSpacing: 1,
+              ),
+            ),
+          ],
+        ),
+      )
+          .animate()
+          .scale(
+            begin: const Offset(0.5, 0.5),
+            end: const Offset(1, 1),
+            duration: 500.ms,
+            curve: Curves.easeOutBack,
           )
-              .animate(onPlay: (controller) => controller.repeat(reverse: true))
-              .scale(begin: const Offset(1, 1), end: const Offset(1.2, 1.2), duration: 400.ms),
-          const SizedBox(height: 12),
-          Text(
-            difficultyText.toUpperCase(),
-            style: TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-              letterSpacing: 2,
-              shadows: [
-                Shadow(color: glowColor, blurRadius: 10),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Be Careful!',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w500,
-              color: Colors.white70,
-              letterSpacing: 1,
-            ),
-          ),
-        ],
-      ),
-    )
-        .animate()
-        .scale(
-          begin: const Offset(0.5, 0.5),
-          end: const Offset(1, 1),
-          duration: 500.ms,
-          curve: Curves.easeOutBack,
-        )
-        .fadeIn(duration: 400.ms)
-        .then(delay: 800.ms) // Holds for a moment
-        .fadeOut(duration: 500.ms)
-        .scale(begin: const Offset(1, 1), end: const Offset(1.5, 1.5), duration: 500.ms),
+          .fadeIn(duration: 400.ms)
+          .then(delay: 800.ms) // Holds for a moment
+          .fadeOut(duration: 500.ms)
+          .scale(begin: const Offset(1, 1), end: const Offset(1.5, 1.5), duration: 500.ms),
+    ),
   );
 }
 
@@ -1277,4 +1491,183 @@ class _ParticlesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ParticlesPainter oldDelegate) => true;
+}
+
+/// First-time two-finger pinch-to-zoom hint overlay displayed on the game screen.
+/// Non-blocking so the player can immediately pinch with two fingers to test zoom.
+class _TwoFingerZoomHintOverlay extends StatefulWidget {
+  final VoidCallback onDismiss;
+
+  const _TwoFingerZoomHintOverlay({required this.onDismiss});
+
+  @override
+  State<_TwoFingerZoomHintOverlay> createState() =>
+      _TwoFingerZoomHintOverlayState();
+}
+
+class _TwoFingerZoomHintOverlayState extends State<_TwoFingerZoomHintOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pinchController;
+
+  @override
+  void initState() {
+    super.initState();
+    _pinchController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _pinchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 20,
+      right: 20,
+      bottom: 68,
+      child: Center(
+        child: GestureDetector(
+          onTap: widget.onDismiss,
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 340),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xF0102A4C), Color(0xF0071830)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: AppColors.primaryCyan.withValues(alpha: 0.75),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryCyan.withValues(alpha: 0.25),
+                  blurRadius: 18,
+                  spreadRadius: 1,
+                ),
+                const BoxShadow(
+                  color: Colors.black54,
+                  blurRadius: 14,
+                  offset: Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                // Animated Two-Finger Pinch Graphic
+                SizedBox(
+                  width: 56,
+                  height: 44,
+                  child: AnimatedBuilder(
+                    animation: _pinchController,
+                    builder: (context, _) {
+                      final t = Curves.easeInOut.transform(_pinchController.value);
+                      final spread = 4.0 + (t * 14.0);
+                      return Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Container(
+                            width: 18 + (t * 24),
+                            height: 18 + (t * 24),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.primaryCyan
+                                    .withValues(alpha: 0.55 - t * 0.25),
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                          Transform.translate(
+                            offset: Offset(-spread, spread * 0.25),
+                            child: Transform.rotate(
+                              angle: -0.45,
+                              child: const Icon(
+                                Icons.touch_app_rounded,
+                                size: 22,
+                                color: AppColors.primaryCyan,
+                              ),
+                            ),
+                          ),
+                          Transform.translate(
+                            offset: Offset(spread, -spread * 0.25),
+                            child: Transform.rotate(
+                              angle: 2.69,
+                              child: const Icon(
+                                Icons.touch_app_rounded,
+                                size: 22,
+                                color: AppColors.primaryCyan,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Pinch with 2 Fingers',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Use 2 fingers on the board to zoom in & out on bottles.',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.78),
+                          fontSize: 11.5,
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryCyan.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.primaryCyan.withValues(alpha: 0.65),
+                    ),
+                  ),
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Got it',
+                      style: TextStyle(
+                        color: AppColors.primaryCyan,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
