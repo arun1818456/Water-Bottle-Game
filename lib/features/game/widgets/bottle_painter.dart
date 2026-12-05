@@ -65,11 +65,11 @@ class BottlePainter extends CustomPainter {
 
     // Define bottle shape path: neck + shoulder + body + rounded bottom
     final neckWidth = w * 0.44;
-    final neckHeight = h * 0.12;
-    final lipHeight = h * 0.035;
+    final neckHeight = bottle.isTallMulticolor ? 20.0 : h * 0.12;
+    final lipHeight = bottle.isTallMulticolor ? 6.0 : h * 0.035;
     final lipWidth = w * 0.54;
-    final bodyTop = neckHeight + h * 0.06;
-    final cornerRadius = w * 0.28;
+    final bodyTop = bottle.isTallMulticolor ? 34.0 : (neckHeight + h * 0.06);
+    final cornerRadius = bottle.isTallMulticolor ? w * 0.24 : w * 0.28;
 
     final bottlePath = Path();
 
@@ -100,6 +100,11 @@ class BottlePainter extends CustomPainter {
     // 1. Draw bottle interior background based on skin
     _drawInteriorBackground(canvas, size);
 
+    // 1b. Draw multicolor band guides & empty-bottle shimmer for tall collector bottles
+    if (bottle.isTallMulticolor) {
+      _drawTallMulticolorGuides(canvas, size, bodyTop, h);
+    }
+
     // 2. Draw Liquid Layers with natural tilt slosh and drain/fill volume dynamics
     _drawLiquidLayers(canvas, size, bodyTop, h);
 
@@ -127,6 +132,226 @@ class BottlePainter extends CustomPainter {
       bgPaint.color = const Color(0x14FFFFFF);
     }
     canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), bgPaint);
+  }
+
+  void _drawTallMulticolorGuides(
+    Canvas canvas,
+    Size size,
+    double bodyTop,
+    double totalHeight,
+  ) {
+    final targets = bottle.targetColors;
+    if (targets.isEmpty) return;
+
+    final usableHeight = totalHeight - bodyTop - 6.0;
+    final bandCount = targets.length;
+    final bandHeight = usableHeight / bandCount;
+    final currentLayers = bottle.layers.length + fillAmount;
+    final activeBandIndex =
+        bottle.isFull ? -1 : (bottle.layers.length ~/ 4).clamp(0, bandCount - 1);
+
+    // Subtle crystal water pool shimmer at very bottom when empty
+    if (bottle.isEmpty && fillAmount <= 0.01) {
+      final shimmerTop = totalHeight - 38.0 + sin(wavePhase) * 2.0;
+      final shimmerPaint = Paint()
+        ..shader = LinearGradient(
+          colors: [
+            const Color(0x55A7F3FF),
+            const Color(0x3300B0FF),
+            const Color(0x550066CC),
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Rect.fromLTRB(0, shimmerTop, size.width, totalHeight));
+
+      final shimmerPath = Path()
+        ..moveTo(0, shimmerTop)
+        ..quadraticBezierTo(
+          size.width * 0.5,
+          shimmerTop - 4.0 + cos(wavePhase) * 2.0,
+          size.width,
+          shimmerTop,
+        )
+        ..lineTo(size.width, totalHeight + 10)
+        ..lineTo(0, totalHeight + 10)
+        ..close();
+      canvas.drawPath(shimmerPath, shimmerPaint);
+
+      // Tiny sparkling bubbles in the empty glass base
+      final bubblePaint = Paint()
+        ..color = Colors.white.withAlpha(160)
+        ..style = PaintingStyle.fill;
+      for (var i = 0; i < 6; i++) {
+        final bx = size.width * (0.2 + (i * 0.12));
+        final by = totalHeight - 10.0 - ((i * 5.0 + sin(wavePhase + i) * 3.0) % 22.0);
+        canvas.drawCircle(Offset(bx, by), 1.3 + (i % 2) * 0.6, bubblePaint);
+      }
+    }
+
+    final isTransparentOnly =
+        targets.every((c) => c == AppColors.transparentWaterColorId);
+
+    if (isTransparentOnly) {
+      // Crystal Transparent Water Tall Bottle: faint 1/3 and 2/3 measurement lines
+      // + translucent water tint & pulsing droplet guide until full.
+      final remainingTop = bodyTop;
+      final remainingBottom =
+          totalHeight - 3.0 - (currentLayers / bottle.capacity) * usableHeight;
+
+      if (remainingBottom > remainingTop + 6.0) {
+        final mistPaint = Paint()
+          ..color = const Color(0xFF80E5FF).withAlpha(22);
+        canvas.drawRect(
+          Rect.fromLTRB(0, remainingTop, size.width, remainingBottom),
+          mistPaint,
+        );
+      }
+
+      for (var b = 1; b < bandCount; b++) {
+        final dividerY = totalHeight - 3.0 - (b * bandHeight);
+        final dividerPaint = Paint()
+          ..color = Colors.white.withAlpha(65)
+          ..strokeWidth = 1.0;
+        const dashW = 5.0;
+        const gapW = 4.0;
+        for (double x = 5.0; x < size.width - 5.0; x += dashW + gapW) {
+          canvas.drawLine(
+            Offset(x, dividerY),
+            Offset(min(x + dashW, size.width - 5.0), dividerY),
+            dividerPaint,
+          );
+        }
+      }
+
+      if (currentLayers < bottle.capacity - 1.5) {
+        final centerY = (remainingTop + remainingBottom) * 0.5;
+        final badgeCenter = Offset(size.width / 2, centerY);
+        final pulseAlpha = (95 + ((sin(wavePhase) + 1) * 0.5 * 85)).toInt();
+        final haloPaint = Paint()
+          ..color = const Color(0xFF80E5FF).withAlpha(pulseAlpha)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9);
+        canvas.drawCircle(badgeCenter, 15.0, haloPaint);
+
+        // Draw crisp water droplet silhouette
+        final dropPath = Path()
+          ..moveTo(badgeCenter.dx, badgeCenter.dy - 12.0)
+          ..quadraticBezierTo(
+            badgeCenter.dx + 10.0,
+            badgeCenter.dy + 1.0,
+            badgeCenter.dx,
+            badgeCenter.dy + 11.0,
+          )
+          ..quadraticBezierTo(
+            badgeCenter.dx - 10.0,
+            badgeCenter.dy + 1.0,
+            badgeCenter.dx,
+            badgeCenter.dy - 12.0,
+          )
+          ..close();
+
+        final dropFill = Paint()
+          ..shader = const LinearGradient(
+            colors: [
+              Color(0xDDE8FAFF),
+              Color(0x997CE8FF),
+              Color(0xCC00A8E8),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ).createShader(Rect.fromCircle(center: badgeCenter, radius: 12.0));
+        canvas.drawPath(dropPath, dropFill);
+
+        final dropStroke = Paint()
+          ..color = Colors.white.withAlpha(220)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4;
+        canvas.drawPath(dropPath, dropStroke);
+      }
+      return;
+    }
+
+    for (var b = 0; b < bandCount; b++) {
+      final bandBottomY = totalHeight - 3.0 - (b * bandHeight);
+      final bandTopY = bandBottomY - bandHeight;
+      final palette = AppColors.getLiquidPalette(targets[b]);
+      final isActive = b == activeBandIndex;
+      final bandFilledUnits = (currentLayers - (b * 4)).clamp(0.0, 4.0);
+
+      // Soft translucent tint for unfilled portion of each band
+      if (bandFilledUnits < 4.0) {
+        final tintTop = bandTopY;
+        final tintBottom = bandBottomY - (bandFilledUnits / 4.0) * bandHeight;
+        final tintPaint = Paint()
+          ..color = palette.base.withAlpha(isActive ? 34 : 16);
+        canvas.drawRect(
+          Rect.fromLTRB(0, tintTop, size.width, tintBottom),
+          tintPaint,
+        );
+
+        // Glowing target color badge in center of unfilled band
+        final badgeCenter = Offset(size.width / 2, (bandTopY + bandBottomY) / 2);
+        if (bandFilledUnits < 2.2) {
+          if (isActive) {
+            final pulseAlpha = (110 + ((sin(wavePhase) + 1) * 0.5 * 80)).toInt();
+            final haloPaint = Paint()
+              ..color = palette.highlight.withAlpha(pulseAlpha)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+            canvas.drawCircle(badgeCenter, 13.0, haloPaint);
+          }
+
+          final dotPaint = Paint()
+            ..shader = LinearGradient(
+              colors: [palette.highlight, palette.base, palette.shadow],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ).createShader(Rect.fromCircle(center: badgeCenter, radius: 10.0));
+          canvas.drawCircle(badgeCenter, isActive ? 10.5 : 8.5, dotPaint);
+
+          final ringPaint = Paint()
+            ..color = isActive
+                ? Colors.white.withAlpha(230)
+                : Colors.white.withAlpha(110)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = isActive ? 1.8 : 1.2;
+          canvas.drawCircle(badgeCenter, isActive ? 10.5 : 8.5, ringPaint);
+
+          if (isColorblindMode) {
+            final symbol = AppColors.getColorblindSymbol(targets[b]);
+            final tp = TextPainter(
+              text: TextSpan(
+                text: symbol,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10.0,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              textDirection: TextDirection.ltr,
+            )..layout();
+            tp.paint(
+              canvas,
+              Offset(badgeCenter.dx - tp.width / 2, badgeCenter.dy - tp.height / 2),
+            );
+          }
+        }
+      }
+
+      // Horizontal band divider line between sections
+      if (b > 0) {
+        final dividerPaint = Paint()
+          ..color = Colors.white.withAlpha(70)
+          ..strokeWidth = 1.0;
+        const dashW = 5.0;
+        const gapW = 4.0;
+        for (double x = 5.0; x < size.width - 5.0; x += dashW + gapW) {
+          canvas.drawLine(
+            Offset(x, bandBottomY),
+            Offset(min(x + dashW, size.width - 5.0), bandBottomY),
+            dividerPaint,
+          );
+        }
+      }
+    }
   }
 
   void _drawLiquidLayers(Canvas canvas, Size size, double bodyTop, double totalHeight) {
@@ -288,6 +513,87 @@ class BottlePainter extends CustomPainter {
             textDirection: TextDirection.ltr,
           )..layout();
 
+          tp.paint(canvas, Offset((size.width - tp.width) / 2, centerY - (tp.height / 2)));
+        }
+      } else if (seg.colorId == AppColors.transparentWaterColorId) {
+        // Crystal-clear translucent water with micro-bubbles and crisp meniscus
+        final waterPaint = Paint()
+          ..shader = const LinearGradient(
+            colors: [
+              Color(0xBBE8FAFF),
+              Color(0x587CE8FF),
+              Color(0x8800A8E8),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ).createShader(Rect.fromLTRB(0, minY, size.width, maxY));
+
+        canvas.drawPath(layerPath, waterPaint);
+
+        // Micro-bubbles inside crystal water
+        final bubbleStroke = Paint()
+          ..color = Colors.white.withAlpha(175)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8;
+        final bubbleFill = Paint()
+          ..color = Colors.white.withAlpha(55)
+          ..style = PaintingStyle.fill;
+        final segH = max(10.0, maxY - minY);
+        for (var bIdx = 0; bIdx < 3; bIdx++) {
+          final bx = size.width * (0.24 + ((bIdx + seg.layerIndex) % 3) * 0.24);
+          final by = minY + segH * (0.28 + ((bIdx * 0.25 + sin(wavePhase + bIdx) * 0.08).clamp(0.1, 0.8)));
+          final r = 1.5 + (bIdx % 2) * 0.7;
+          canvas.drawCircle(Offset(bx, by), r, bubbleFill);
+          canvas.drawCircle(Offset(bx, by), r, bubbleStroke);
+        }
+
+        // Crisp translucent surface meniscus highlight
+        if (isTopMost) {
+          final midY = (pTopLeft.dy + pTopRight.dy) / 2 + sin(wavePhase) * 2.0;
+          final meniscusPath = Path()
+            ..moveTo(pTopLeft.dx, pTopLeft.dy)
+            ..quadraticBezierTo(size.width * 0.5, midY - 2.5, pTopRight.dx, pTopRight.dy);
+          final meniscusPaint = Paint()
+            ..color = Colors.white.withAlpha(195)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4;
+          canvas.drawPath(meniscusPath, meniscusPaint);
+        }
+
+        // Glossy vertical reflection along the crystal water
+        final shinePaint = Paint()
+          ..shader = LinearGradient(
+            colors: [
+              Colors.white.withAlpha(90),
+              Colors.white.withAlpha(0),
+            ],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ).createShader(Rect.fromLTWH(4, minY, size.width * 0.3, segmentHeight));
+
+        canvas.drawRect(
+          Rect.fromLTWH(4, minY, size.width * 0.25, maxY - minY),
+          shinePaint,
+        );
+
+        if (isColorblindMode && isBottleStable) {
+          final symbol = AppColors.getColorblindSymbol(seg.colorId);
+          final tp = TextPainter(
+            text: TextSpan(
+              text: symbol,
+              style: TextStyle(
+                color: Colors.white.withAlpha(235),
+                fontSize: max(12.0, (maxY - minY) * 0.50),
+                fontWeight: FontWeight.bold,
+                shadows: const [
+                  Shadow(color: Colors.black54, blurRadius: 3, offset: Offset(0, 1)),
+                ],
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout();
+
+          final centerY = (minY + maxY) / 2;
           tp.paint(canvas, Offset((size.width - tp.width) / 2, centerY - (tp.height / 2)));
         }
       } else {

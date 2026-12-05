@@ -29,7 +29,10 @@ class AppColors {
   static const Color textMuted = Color(0x80FFFFFF);
   static const Color textGold = Color(0xFFFFD700);
 
-  // Liquid Colors (16 Distinct Vibrant Shades)
+  static const int maxStandardColorId = 16;
+  static const int transparentWaterColorId = 17;
+
+  // Liquid Colors (16 Distinct Vibrant Shades + 17 Crystal Transparent Water)
   // Each color has base, highlight (shine), and shadow (depth)
   static final List<LiquidPalette> liquidPalettes = [
     LiquidPalette(
@@ -144,6 +147,13 @@ class AppColors {
       highlight: const Color(0xFFFF4081),
       shadow: const Color(0xFF880E4F),
     ),
+    LiquidPalette(
+      id: transparentWaterColorId,
+      name: 'Crystal Water',
+      base: const Color(0x887CE8FF),
+      highlight: const Color(0xDDE8FAFF),
+      shadow: const Color(0xAA00A8E8),
+    ),
   ];
 
   static LiquidPalette getLiquidPalette(int colorId) {
@@ -167,11 +177,12 @@ class AppColors {
       case 9:  return '☾'; // Crescent (Deep Navy)
       case 10: return '✦'; // Sparkle (Lime Spark)
       case 11: return '✿'; // Flower (Amber Gold)
-      case 12: return '💧'; // Water Drop (Violet Dream)
+      case 12: return '◈'; // Framed Diamond (Violet Dream)
       case 13: return '❄'; // Snowflake (Cyan Frost)
-      case 14: return '➴'; // Diamond (Coral Glow)
+      case 14: return '➴'; // Arrow (Coral Glow)
       case 15: return '♣'; // Clover (Mint Breeze)
       case 16: return '♠'; // Spade (Hot Magenta)
+      case transparentWaterColorId: return '💧'; // Crystal Water
       default: return '●';
     }
   }

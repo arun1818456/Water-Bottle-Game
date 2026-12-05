@@ -86,6 +86,8 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
   double _targetMouthX = 0.0;
   double _targetMouthY = 0.0;
   double _targetBottleScale = BottleWidget.displayScale;
+  double _targetDesignHeight = BottleWidget.designHeight;
+  double _targetBodyTop = BottleWidget.designHeight * 0.18;
 
   late LevelData _originalLevelData;
   late final AnimationController _pourAnimationController;
@@ -170,7 +172,11 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
     difficulty.value = _originalLevelData.difficulty;
 
     _difficultySplashTimer?.cancel();
-    if (difficulty.value == 'Hard' || difficulty.value == 'Expert' || difficulty.value == 'Very Hard') {
+    if (difficulty.value == 'Hard' ||
+        difficulty.value == 'Expert' ||
+        difficulty.value == 'Very Hard' ||
+        difficulty.value == 'Mega Bottle' ||
+        difficulty.value == 'Crystal Bottle') {
       showDifficultySplash.value = true;
       _difficultySplashTimer = Timer(const Duration(milliseconds: 1800), () {
         if (!isClosed) {
@@ -191,6 +197,17 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
       loadedBottles.add(bottle);
     }
 
+    if (_originalLevelData.hasTallBottle) {
+      final targets = _originalLevelData.tallBottleTargetColors!;
+      loadedBottles.add(
+        Bottle(
+          capacity: targets.length * AppConstants.maxBottleCapacity,
+          isTallMulticolor: true,
+          targetColors: targets,
+        ),
+      );
+    }
+
     bottleKeys.removeWhere((k, _) => k >= loadedBottles.length);
     bottles.assignAll(loadedBottles);
     StorageService.to.setCurrentLevel(id);
@@ -209,15 +226,21 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
     hintTargetIndex.value = null;
 
     final tappedBottle = bottles[index];
+    final tallPendingColors = Bottle.tallPendingColorsForBoard(bottles);
+    bool isLockedComplete(Bottle b) =>
+        !b.isTallMulticolor &&
+        b.isCompleted &&
+        b.isFull &&
+        (b.topColor == null || !tallPendingColors.contains(b.topColor));
 
     // Case 1: No bottle currently selected
     if (selectedBottleIndex.value == null) {
-      if (tappedBottle.isEmpty) {
+      if (tappedBottle.isEmpty || tappedBottle.isTallMulticolor) {
         HapticFeedbackHelper.selectionClick();
         return;
       }
-      // If bottle is already full and completed, no need to pour out of it
-      if (!isTutorial && tappedBottle.isCompleted && tappedBottle.isFull) {
+      // If bottle is already full and completed (and not needed by tall bottle), lock it
+      if (!isTutorial && isLockedComplete(tappedBottle)) {
         HapticFeedbackHelper.selectionClick();
         return;
       }
@@ -249,8 +272,10 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
     if (sourceBottle.canPourInto(targetBottle)) {
       _executePour(selectedIdx, index);
     } else {
-      // If tapped bottle is non-empty and not complete, switch selection to it
-      if (targetBottle.isNotEmpty && !(targetBottle.isCompleted && targetBottle.isFull)) {
+      // If tapped bottle is non-empty, not locked-complete, and not a tall collector bottle, switch selection to it
+      if (!targetBottle.isTallMulticolor &&
+          targetBottle.isNotEmpty &&
+          !isLockedComplete(targetBottle)) {
         selectedBottleIndex.value = index;
         AudioService.to.playBottleTapSound();
         HapticFeedbackHelper.lightImpact();
@@ -319,9 +344,12 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
 
       // Update streamEnd dynamically so liquid stream flows deep into bottle to current surface level
       final capacity = target.capacity > 0 ? target.capacity : 4;
-      final segmentHeight = 117.0 / capacity;
+      final usableHeight = _targetDesignHeight - _targetBodyTop - 6.0;
+      final segmentHeight = usableHeight / capacity;
       final currentVol = target.layers.length.toDouble() + (progress * amountToPour);
-      final liquidYLocal = (147.0 - (currentVol * segmentHeight)).clamp(35.0, 135.0) *
+      final bottomY = _targetDesignHeight - 3.0;
+      final liquidYLocal = (bottomY - (currentVol * segmentHeight))
+              .clamp(_targetBodyTop + 6.0, _targetDesignHeight - 10.0) *
           _targetBottleScale;
 
       streamEnd.value = Offset(_targetMouthX, _targetMouthY + liquidYLocal);
@@ -392,35 +420,45 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
         final toBox = toContext.findRenderObject() as RenderBox?;
 
         if (stackBox != null && fromBox != null && toBox != null) {
+          final sourceBottle = bottles[fromIdx];
+          final targetBottle = bottles[toIdx];
+
           final fromPos = stackBox.globalToLocal(fromBox.localToGlobal(Offset.zero));
+          final fromTopRight = stackBox.globalToLocal(
+            fromBox.localToGlobal(Offset(fromBox.size.width, 0)),
+          );
+          final fromWidth = (fromTopRight.dx - fromPos.dx).abs();
+
           final toPos = stackBox.globalToLocal(toBox.localToGlobal(Offset.zero));
           final toTopRight = stackBox.globalToLocal(
             toBox.localToGlobal(Offset(toBox.size.width, 0)),
           );
-          final bottleWidth = (toTopRight.dx - toPos.dx).abs();
-          // Geometry constants below are in the bottle's 58x150 design space;
-          // scale them to the bottle's actual on-screen size (including FittedBox) so the pour lines up.
-          final s = bottleWidth / BottleWidget.designWidth;
-          _targetBottleScale = s;
+          final toWidth = (toTopRight.dx - toPos.dx).abs();
+
+          final fromScale = fromWidth / BottleWidget.designWidthFor(sourceBottle);
+          final toScale = toWidth / BottleWidget.designWidthFor(targetBottle);
+          _targetBottleScale = toScale;
+          _targetDesignHeight = BottleWidget.designHeightFor(targetBottle);
+          _targetBodyTop = BottleWidget.bodyTopFor(targetBottle);
 
           // Determine if target bottle is physically to the left of source bottle on screen
           final isTargetLeft = toPos.dx < fromPos.dx;
 
           // Target mouth top-center coordinate
-          _targetMouthX = toPos.dx + bottleWidth / 2;
+          _targetMouthX = toPos.dx + toWidth / 2;
           _targetMouthY = toPos.dy;
 
           // Spout target position: pouring bottle hovers HIGHER UP in the air above target bottle (28px above rim)
-          final spoutTargetX = _targetMouthX + (isTargetLeft ? 14.0 : -14.0) * s;
-          final spoutTargetY = _targetMouthY - 28.0 * s;
+          final spoutTargetX = _targetMouthX + (isTargetLeft ? 14.0 : -14.0) * fromScale;
+          final spoutTargetY = _targetMouthY - 28.0 * fromScale;
 
           // Source bottle pivot (top center before translation)
-          final sourcePivotX = fromPos.dx + bottleWidth / 2;
+          final sourcePivotX = fromPos.dx + fromWidth / 2;
           final sourcePivotY = fromPos.dy;
 
           // When tilted by ~57 deg (1.0 rad), pouring lip offsets relative to pivot:
-          final lipOffsetDx = (isTargetLeft ? -6.5 : 6.5) * s;
-          final lipOffsetDy = 12.5 * s;
+          final lipOffsetDx = (isTargetLeft ? -6.5 : 6.5) * fromScale;
+          final lipOffsetDy = 12.5 * fromScale;
 
           final offsetDx = spoutTargetX - sourcePivotX - lipOffsetDx;
           final offsetDy = spoutTargetY - sourcePivotY - lipOffsetDy;
@@ -431,12 +469,14 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
           streamStart.value = Offset(spoutTargetX, spoutTargetY);
 
           // Calculate initial streamEnd landing at current liquid surface inside target bottle body
-          final targetBottle = bottles[toIdx];
           final capacity = targetBottle.capacity > 0 ? targetBottle.capacity : 4;
-          final segmentHeight = 117.0 / capacity;
+          final usableHeight = _targetDesignHeight - _targetBodyTop - 6.0;
+          final segmentHeight = usableHeight / capacity;
           final initialVol = targetBottle.layers.length.toDouble();
-          final liquidYLocal =
-              (147.0 - (initialVol * segmentHeight)).clamp(35.0, 135.0) * s;
+          final bottomY = _targetDesignHeight - 3.0;
+          final liquidYLocal = (bottomY - (initialVol * segmentHeight))
+                  .clamp(_targetBodyTop + 6.0, _targetDesignHeight - 10.0) *
+              toScale;
 
           streamEnd.value = Offset(_targetMouthX, _targetMouthY + liquidYLocal);
           return isTargetLeft;
@@ -449,6 +489,8 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
     _targetMouthX = 150.0;
     _targetMouthY = 200.0;
     _targetBottleScale = BottleWidget.displayScale;
+    _targetDesignHeight = BottleWidget.designHeight;
+    _targetBodyTop = BottleWidget.designHeight * 0.18;
     streamStart.value = const Offset(150, 172);
     streamEnd.value = const Offset(150, 280);
     return isTargetLeft;

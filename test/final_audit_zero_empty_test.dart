@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:water_bottle_ais/core/constants/app_colors.dart';
 import 'package:water_bottle_ais/core/constants/app_constants.dart';
 import 'package:water_bottle_ais/features/game/logic/procedural_level_generator.dart';
 import 'package:water_bottle_ais/features/game/logic/water_sort_solver.dart';
@@ -41,7 +42,10 @@ void main() {
           }
         }
 
-        // Check bottle capacities and color counts (each color must appear exact 4 times)
+        // Check bottle capacities and color counts
+        final isCrystalTall = levelData.hasTallBottle &&
+            levelData.tallBottleTargetColors!
+                .every((c) => c == AppColors.transparentWaterColorId);
         final colorCounts = <int, int>{};
         for (var bIdx = 0; bIdx < levelData.bottles.length; bIdx++) {
           final b = levelData.bottles[bIdx];
@@ -49,7 +53,10 @@ void main() {
             issues.add('Level $i: Bottle $bIdx exceeds capacity (${b.length})');
           }
           for (final c in b) {
-            if (c < 1 || c > 16) {
+            final maxValid = isCrystalTall
+                ? AppColors.transparentWaterColorId
+                : AppColors.maxStandardColorId;
+            if (c < 1 || c > maxValid) {
               issues.add('Level $i: Invalid color ID $c in bottle $bIdx');
             }
             colorCounts[c] = (colorCounts[c] ?? 0) + 1;
@@ -66,16 +73,20 @@ void main() {
         }
 
         for (final entry in colorCounts.entries) {
-          if (entry.value != AppConstants.maxBottleCapacity) {
-            issues.add('Level $i: Color ${entry.key} appears ${entry.value} times (expected 4)');
+          final expectedCount =
+              (isCrystalTall && entry.key == AppColors.transparentWaterColorId)
+                  ? 12
+                  : AppConstants.maxBottleCapacity;
+          if (entry.value != expectedCount) {
+            issues.add('Level $i: Color ${entry.key} appears ${entry.value} times (expected $expectedCount)');
           }
         }
 
         if (i > 400) {
-          final expectedColors = levelData.bottleCount - 2;
+          final expectedColors = isCrystalTall ? 5 : levelData.bottleCount - 2;
           if (colorCounts.length != expectedColors) {
             issues.add(
-              'Level $i: Distinct colors (${colorCounts.length}) != bottleCount - 2 ($expectedColors)',
+              'Level $i: Distinct colors (${colorCounts.length}) != expected ($expectedColors)',
             );
           }
         }
@@ -89,6 +100,25 @@ void main() {
                 : <int>{},
           ),
         );
+
+        if (levelData.hasTallBottle) {
+          final targets = levelData.tallBottleTargetColors!;
+          if (!isCrystalTall && targets.toSet().length != targets.length) {
+            issues.add('Level $i: Duplicate target colors in tallBottle ($targets)');
+          }
+          for (final c in targets) {
+            if (!colorCounts.containsKey(c)) {
+              issues.add('Level $i: tallBottle target color $c not present in level');
+            }
+          }
+          bottles.add(
+            Bottle(
+              capacity: targets.length * AppConstants.maxBottleCapacity,
+              isTallMulticolor: true,
+              targetColors: targets,
+            ),
+          );
+        }
 
         if (WaterSortSolver.isSolved(bottles)) {
           issues.add('Level $i: Already solved at start');
@@ -123,6 +153,9 @@ void main() {
         issues.add('Level $id: bottleCount mismatch');
       }
 
+      final isCrystalTall = levelData.hasTallBottle &&
+          levelData.tallBottleTargetColors!
+              .every((c) => c == AppColors.transparentWaterColorId);
       final colorCounts = <int, int>{};
       for (var bIdx = 0; bIdx < levelData.bottles.length; bIdx++) {
         final b = levelData.bottles[bIdx];
@@ -133,7 +166,10 @@ void main() {
           issues.add('Level $id: Bottle $bIdx exceeds capacity');
         }
         for (final c in b) {
-          if (c < 1 || c > 16) {
+          final maxValid = isCrystalTall
+              ? AppColors.transparentWaterColorId
+              : AppColors.maxStandardColorId;
+          if (c < 1 || c > maxValid) {
             issues.add('Level $id: Invalid color ID $c');
           }
           colorCounts[c] = (colorCounts[c] ?? 0) + 1;
@@ -141,18 +177,38 @@ void main() {
       }
 
       for (final entry in colorCounts.entries) {
-        if (entry.value != AppConstants.maxBottleCapacity) {
-          issues.add('Level $id: Color ${entry.key} appears ${entry.value} times');
+        final expectedCount =
+            (isCrystalTall && entry.key == AppColors.transparentWaterColorId)
+                ? 12
+                : AppConstants.maxBottleCapacity;
+        if (entry.value != expectedCount) {
+          issues.add('Level $id: Color ${entry.key} appears ${entry.value} times (expected $expectedCount)');
         }
       }
 
-      if (colorCounts.length != levelData.bottleCount - 2) {
-        issues.add('Level $id: Distinct colors (${colorCounts.length}) != bottleCount - 2');
+      final expectedColors = isCrystalTall ? 5 : levelData.bottleCount - 2;
+      if (colorCounts.length != expectedColors) {
+        issues.add('Level $id: Distinct colors (${colorCounts.length}) != expected ($expectedColors)');
       }
 
       final bottles = levelData.bottles
           .map((b) => Bottle(layers: List<int>.from(b)))
           .toList();
+      if (levelData.hasTallBottle) {
+        final targets = levelData.tallBottleTargetColors!;
+        for (final c in targets) {
+          if (!colorCounts.containsKey(c)) {
+            issues.add('Level $id: tallBottle target color $c not present');
+          }
+        }
+        bottles.add(
+          Bottle(
+            capacity: targets.length * AppConstants.maxBottleCapacity,
+            isTallMulticolor: true,
+            targetColors: targets,
+          ),
+        );
+      }
       if (!WaterSortSolver.hasAnyValidMove(bottles)) {
         issues.add('Level $id: No valid initial move');
       }

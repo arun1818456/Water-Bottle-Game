@@ -89,7 +89,7 @@ class _LevelSelectViewState extends State<LevelSelectView> {
                       itemCount: levelIds.length,
                       itemBuilder: (context, index) {
                         final lvlId = levelIds[index];
-                        final isUnlocked = lvlId <= unlockedLevel;
+                        final isUnlocked = controller.storage.isLevelUnlocked(lvlId);
                         final isCurrent = lvlId == unlockedLevel;
                         final stars = controller.storage.getStarsForLevel(lvlId);
 

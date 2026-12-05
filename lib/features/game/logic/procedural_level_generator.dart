@@ -1,4 +1,5 @@
 import 'dart:math';
+import '../../../core/constants/app_colors.dart';
 import '../models/bottle.dart';
 import 'water_sort_solver.dart';
 
@@ -10,6 +11,7 @@ class LevelData {
   final int emptyBottles;
   final List<List<int>> bottles;
   final List<Set<int>>? hiddenLayers;
+  final List<int>? tallBottleTargetColors;
 
   LevelData({
     required this.id,
@@ -18,7 +20,11 @@ class LevelData {
     required this.emptyBottles,
     required this.bottles,
     this.hiddenLayers,
+    this.tallBottleTargetColors,
   });
+
+  bool get hasTallBottle =>
+      tallBottleTargetColors != null && tallBottleTargetColors!.isNotEmpty;
 
   factory LevelData.fromJson(Map<String, dynamic> json) {
     final rawBottles = json['bottles'] as List;
@@ -79,6 +85,12 @@ class LevelData {
       }
     }
 
+    List<int>? tallTargets;
+    final rawTall = json['tallBottle'];
+    if (rawTall is Map<String, dynamic> && rawTall['targetColors'] is List) {
+      tallTargets = List<int>.from((rawTall['targetColors'] as List).cast<int>());
+    }
+
     return LevelData(
       id: json['id'] as int,
       difficulty: json['difficulty'] as String? ?? 'Custom',
@@ -87,6 +99,7 @@ class LevelData {
           parsedBottles.where((b) => b.isEmpty).length,
       bottles: parsedBottles,
       hiddenLayers: parsedHidden.any((s) => s.isNotEmpty) ? parsedHidden : null,
+      tallBottleTargetColors: tallTargets,
     );
   }
 
@@ -104,6 +117,11 @@ class LevelData {
           }
           return bottles[i];
         }),
+        if (tallBottleTargetColors != null && tallBottleTargetColors!.isNotEmpty)
+          'tallBottle': {
+            'capacity': tallBottleTargetColors!.length * 4,
+            'targetColors': tallBottleTargetColors,
+          },
       };
 }
 
@@ -111,37 +129,62 @@ class LevelData {
 class ProceduralLevelGenerator {
   ProceduralLevelGenerator._();
 
+  /// Special Tall Collector Bottle levels appear periodically after level 200.
+  static bool isTallBottleLevel(int levelId) =>
+      levelId > 200 && levelId % 15 == 0;
+
+  /// Half of tall bottle levels use Crystal Transparent Water (colorId 17) across
+  /// the entire tall bottle; the other half use 3 distinct target colors.
+  static bool isTransparentTallBottleLevel(int levelId) =>
+      isTallBottleLevel(levelId) && (levelId ~/ 15).isEven;
+
   static LevelData generateLevel(int levelId) {
     // Determine difficulty parameters based on level number.
     // All generated levels use zero completely empty bottles (`emptyBottles: 0`)
-    // and match `colorCount = bottleCount - 2`.
-    // For levels > 400, follow the engaging 12-level pacing cycle from levels 1-400
-    // (varying Easy / Medium / Hard / Expert across 7-15 bottles) so players
-    // never get bored with repetitive 17-bottle boards.
-    final int colorCount = _getColorCountForLevel(levelId);
-    final String difficultyTitle = _getDifficultyTitle(levelId);
+    // and match `colorCount = bottleCount - 2` (or 4 regular colors + 12 crystal
+    // water units across 9 bottles for Crystal Bottle tall levels).
+    final bool isTallLevel = isTallBottleLevel(levelId);
+    final bool isTransparentTall = isTransparentTallBottleLevel(levelId);
+    final int colorCount = isTransparentTall
+        ? 4
+        : (isTallLevel ? 7 : _getColorCountForLevel(levelId));
+    final String difficultyTitle = isTransparentTall
+        ? 'Crystal Bottle'
+        : (isTallLevel ? 'Mega Bottle' : _getDifficultyTitle(levelId));
 
-    final bottleCount = colorCount + 2;
+    final bottleCount = isTallLevel ? 9 : (colorCount + 2);
     final seed = 50000 + levelId * 101;
-    const maxAttempts = 80;
+    final maxAttempts = isTallLevel ? 320 : 80;
 
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
       final rand = Random(seed + attempt * 7919);
 
       // Pick `colorCount` distinct colors from the 16-color palette
-      final palette = List<int>.generate(16, (i) => i + 1)..shuffle(rand);
+      final palette = List<int>.generate(AppColors.maxStandardColorId, (i) => i + 1)
+        ..shuffle(rand);
       final chosenColors = palette.sublist(0, colorCount);
 
-      // Create pool of 4 units per color
+      final List<int>? tallTargets = isTransparentTall
+          ? List<int>.filled(3, AppColors.transparentWaterColorId)
+          : (isTallLevel
+              ? (List<int>.from(chosenColors)..shuffle(rand)).sublist(0, 3)
+              : null);
+
+      // Create pool of 4 units per regular color, plus 12 units of transparent water if Crystal Bottle
       final colorPool = <int>[];
       for (final c in chosenColors) {
         for (var k = 0; k < 4; k++) {
           colorPool.add(c);
         }
       }
+      if (isTransparentTall) {
+        for (var k = 0; k < 12; k++) {
+          colorPool.add(AppColors.transparentWaterColorId);
+        }
+      }
       colorPool.shuffle(rand);
 
-      // Distribute all `colorCount * 4` units across `bottleCount` bottles
+      // Distribute all 28 (or colorCount * 4) units across `bottleCount` bottles
       // leaving 8 total free slots across partial bottles (0 empty bottles).
       final bottles = _distributeAcrossBottles(colorPool, bottleCount, rand);
 
@@ -156,9 +199,18 @@ class ProceduralLevelGenerator {
           hiddenIndices: hidden != null ? Set<int>.from(hidden[i]) : <int>{},
         ),
       );
+      if (tallTargets != null) {
+        bottleModels.add(
+          Bottle(
+            capacity: tallTargets.length * 4,
+            isTallMulticolor: true,
+            targetColors: tallTargets,
+          ),
+        );
+      }
 
       if (WaterSortSolver.hasAnyValidMove(bottleModels) &&
-          _canQuickSolve(bottleModels)) {
+          _canQuickSolve(bottleModels, maxNodes: isTallLevel ? 10000 : 4000)) {
         return LevelData(
           id: levelId,
           difficulty: difficultyTitle,
@@ -166,12 +218,20 @@ class ProceduralLevelGenerator {
           emptyBottles: 0,
           bottles: bottles,
           hiddenLayers: hidden,
+          tallBottleTargetColors: tallTargets,
         );
       }
     }
 
     // Solvable-by-construction reverse fallback with zero empty bottles
-    return _generateReverseSolvable(levelId, colorCount, bottleCount, difficultyTitle);
+    return _generateReverseSolvable(
+      levelId,
+      colorCount,
+      bottleCount,
+      difficultyTitle,
+      isTallLevel: isTallLevel,
+      isTransparentTall: isTransparentTall,
+    );
   }
 
   static int _getColorCountForLevel(int levelId) {
@@ -286,16 +346,23 @@ class ProceduralLevelGenerator {
       final entries = <String>[];
       for (final b in bs) {
         final h = b.hiddenIndices.toList()..sort();
-        entries.add('${b.layers.join(',')}:${h.join(',')}');
+        final prefix = b.isTallMulticolor ? 'T${b.targetColors.join(',')}:' : '';
+        entries.add('$prefix${b.layers.join(',')}:${h.join(',')}');
       }
       entries.sort();
       if (!visited.add(entries.join('|'))) return false;
       nodes++;
 
+      final tallPending = Bottle.tallPendingColorsForBoard(bs);
       final moves = <(int score, int from, int to)>[];
       for (var from = 0; from < bs.length; from++) {
         final src = bs[from];
-        if (src.isEmpty || (src.isCompleted && src.isFull)) continue;
+        final isLockedComplete = src.isCompleted &&
+            src.isFull &&
+            (src.topColor == null || !tallPending.contains(src.topColor));
+        if (src.isEmpty || src.isTallMulticolor || isLockedComplete) {
+          continue;
+        }
         final topCnt = src.topColorCount;
 
         for (var to = 0; to < bs.length; to++) {
@@ -304,11 +371,14 @@ class ProceduralLevelGenerator {
           if (!src.canPourInto(dst)) continue;
           if (dst.isEmpty && src.isPure) continue;
 
-          final amount = min(topCnt, dst.availableSpace);
+          final amount = src.calculatePourAmount(dst);
           if (amount <= 0) continue;
 
           var score = 0;
-          if (dst.isNotEmpty) {
+          if (dst.isTallMulticolor) {
+            score += 900 + amount * 25;
+            if (src.layers.length == amount) score += 200;
+          } else if (dst.isNotEmpty) {
             if (dst.isPure && dst.layers.length + amount == dst.capacity) {
               score += 1000;
             } else if (dst.isPure) {
@@ -393,18 +463,33 @@ class ProceduralLevelGenerator {
     int levelId,
     int colorCount,
     int bottleCount,
-    String difficultyTitle,
-  ) {
+    String difficultyTitle, {
+    bool isTallLevel = false,
+    bool isTransparentTall = false,
+  }) {
     for (var retry = 0; retry < 30; retry++) {
       final rand = Random((levelId.hashCode ^ 87654321) + retry * 9973);
 
-      final palette = List<int>.generate(16, (i) => i + 1)..shuffle(rand);
+      final palette = List<int>.generate(AppColors.maxStandardColorId, (i) => i + 1)
+        ..shuffle(rand);
       final chosenColors = palette.sublist(0, colorCount);
+      final List<int>? tallTargets = isTransparentTall
+          ? List<int>.filled(3, AppColors.transparentWaterColorId)
+          : (isTallLevel
+              ? (List<int>.from(chosenColors)..shuffle(rand)).sublist(0, 3)
+              : null);
 
       final bottles = List.generate(
         colorCount,
         (i) => List<int>.filled(4, chosenColors[i], growable: true),
       );
+      if (isTransparentTall) {
+        for (var k = 0; k < 3; k++) {
+          bottles.add(
+            List<int>.filled(4, AppColors.transparentWaterColorId, growable: true),
+          );
+        }
+      }
       while (bottles.length < bottleCount) {
         bottles.add(<int>[]);
       }
@@ -457,6 +542,7 @@ class ProceduralLevelGenerator {
         emptyBottles: 0,
         bottles: bottles,
         hiddenLayers: hidden,
+        tallBottleTargetColors: tallTargets,
       );
     }
 

@@ -12,6 +12,7 @@ import '../../core/widgets/pressable_scale.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/utils/haptic_feedback_helper.dart';
 import 'controllers/game_controller.dart';
+import 'models/bottle.dart';
 import 'widgets/bottle_widget.dart';
 import 'widgets/celebration_overlay.dart';
 import 'widgets/pour_stream_overlay.dart';
@@ -830,37 +831,63 @@ class _GameViewState extends State<GameView> {
       );
     }
 
-    final rowSizes = _getRowLayout(bottleCount);
-    
-    int currentIndex = 0;
-    List<Widget> rowWidgets = [];
+    final normalIndices = <int>[];
+    final tallIndices = <int>[];
+    for (int i = 0; i < bottleCount; i++) {
+      if (controller.bottles[i].isTallMulticolor) {
+        tallIndices.add(i);
+      } else {
+        normalIndices.add(i);
+      }
+    }
+
+    final rowSizes = _getRowLayout(normalIndices.length);
+    int cursor = 0;
+    final rowWidgets = <Widget>[];
 
     for (int i = 0; i < rowSizes.length; i++) {
       final size = rowSizes[i];
-      
+
       rowWidgets.add(
         Wrap(
           alignment: WrapAlignment.center,
           spacing: 14,
           runSpacing: 20,
           children: List.generate(size, (idx) {
-            final bottleIndex = currentIndex + idx;
+            final bottleIndex = normalIndices[cursor + idx];
             return _buildBottleItem(controller, bottleIndex, skinType);
           }),
         ),
       );
-      
-      currentIndex += size;
-      
+
+      cursor += size;
+
       // Add spacing between rows, except for the last row
       if (i < rowSizes.length - 1) {
         rowWidgets.add(const SizedBox(height: 28));
       }
     }
 
-    return Column(
+    final leftGrid = Column(
       mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: rowWidgets,
+    );
+
+    if (tallIndices.isEmpty) {
+      return leftGrid;
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        leftGrid,
+        const SizedBox(width: 24),
+        for (final tallIdx in tallIndices)
+          _buildBottleItem(controller, tallIdx, skinType),
+      ],
     );
   }
 
@@ -871,6 +898,10 @@ class _GameViewState extends State<GameView> {
         return const SizedBox.shrink();
       }
       final bottle = controller.bottles[index];
+      final tallPendingColors = Bottle.tallPendingColorsForBoard(controller.bottles);
+      final suppressCap = !bottle.isTallMulticolor &&
+          bottle.topColor != null &&
+          tallPendingColors.contains(bottle.topColor);
       final isSelected = controller.selectedBottleIndex.value == index;
       final isHintSource = controller.hintSourceIndex.value == index;
       final isHintTarget = controller.hintTargetIndex.value == index;
@@ -893,6 +924,7 @@ class _GameViewState extends State<GameView> {
             isSelected: false,
             skinType: skinType,
             isColorblindMode: isColorblind,
+            suppressCompletionCap: suppressCap,
             onTap: () {},
           ),
         );
@@ -914,6 +946,7 @@ class _GameViewState extends State<GameView> {
         fillAmount: fillAmount,
         fillColor: fillColor,
         isColorblindMode: isColorblind,
+        suppressCompletionCap: suppressCap,
         onTap: () {
           if (_activePointers.length >= 2 || _suppressTapAfterPinch) return;
           controller.onBottleTapped(index);
@@ -978,6 +1011,7 @@ class _GameViewState extends State<GameView> {
             tiltOffset: adjustedTiltOffset,
             drainAmount: drainAmount,
             isColorblindMode: controller.isColorblindMode.value,
+            suppressCompletionCap: true,
             onTap: () {},
           ),
         ),
@@ -1302,9 +1336,14 @@ class _TutorialFingerState extends State<_TutorialFinger> {
 
 /// Big center-screen animated splash overlay for Hard/Expert levels
 Widget _buildDifficultySplash(String difficultyText) {
-  Color glowColor = difficultyText == 'Expert' || difficultyText == 'Very Hard' 
-      ? Colors.redAccent 
-      : Colors.orangeAccent;
+  final isCrystalBottle = difficultyText == 'Crystal Bottle';
+  final isMegaBottle = difficultyText == 'Mega Bottle';
+  final isTallSpecial = isCrystalBottle || isMegaBottle;
+  final Color glowColor = isTallSpecial
+      ? AppColors.primaryCyan
+      : (difficultyText == 'Expert' || difficultyText == 'Very Hard'
+          ? Colors.redAccent
+          : Colors.orangeAccent);
 
   return Center(
     child: Padding(
@@ -1327,7 +1366,11 @@ Widget _buildDifficultySplash(String difficultyText) {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.warning_rounded,
+              isCrystalBottle
+                  ? Icons.water_drop_rounded
+                  : (isMegaBottle
+                      ? Icons.auto_awesome_rounded
+                      : Icons.warning_rounded),
               color: glowColor,
               size: 48,
             )
@@ -1350,9 +1393,14 @@ Widget _buildDifficultySplash(String difficultyText) {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Be Careful!',
-              style: TextStyle(
+            Text(
+              isCrystalBottle
+                  ? 'Fill the Tall Bottle with Crystal Water!'
+                  : (isMegaBottle
+                      ? 'Fill the Tall Multicolor Bottle!'
+                      : 'Be Careful!'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w500,
                 color: Colors.white70,

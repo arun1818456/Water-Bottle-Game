@@ -21,15 +21,36 @@ class BottleWidget extends StatefulWidget {
   final double fillAmount;
   final int? fillColor;
   final bool isColorblindMode;
+  final bool suppressCompletionCap;
   final VoidCallback onTap;
 
   /// Visual scale of the bottle on the board. The bottle is still painted in its
-  /// native 58x150 design space, then scaled, so painter geometry stays untouched.
+  /// native design space, then scaled, so painter geometry stays untouched.
   static const double displayScale = 0.9;
   static const double designWidth = 58.0;
   static const double designHeight = 150.0;
   static const double displayWidth = designWidth * displayScale;
   static const double displayHeight = designHeight * displayScale;
+
+  /// Tall multicolor collector bottle design space (spans ~3 rows beside the grid)
+  static const double tallDesignWidth = 82.0;
+  static const double tallDesignHeight = 468.0;
+
+  static double designWidthFor(Bottle bottle) =>
+      bottle.isTallMulticolor ? tallDesignWidth : designWidth;
+
+  static double designHeightFor(Bottle bottle) =>
+      bottle.isTallMulticolor ? tallDesignHeight : designHeight;
+
+  static double displayWidthFor(Bottle bottle) =>
+      designWidthFor(bottle) * displayScale;
+
+  static double displayHeightFor(Bottle bottle) =>
+      designHeightFor(bottle) * displayScale;
+
+  static double bodyTopFor(Bottle bottle) => bottle.isTallMulticolor
+      ? 34.0
+      : (designHeight * 0.12 + designHeight * 0.06);
 
   const BottleWidget({
     super.key,
@@ -46,6 +67,7 @@ class BottleWidget extends StatefulWidget {
     this.fillAmount = 0.0,
     this.fillColor,
     this.isColorblindMode = false,
+    this.suppressCompletionCap = false,
   });
 
   @override
@@ -98,16 +120,21 @@ class _BottleWidgetState extends State<BottleWidget>
       _elevationController.value = 1.0;
     }
 
-    _isCurrentlyCompleted =
-        widget.bottle.isCompleted && widget.bottle.isNotEmpty;
+    _isCurrentlyCompleted = !widget.suppressCompletionCap &&
+        widget.bottle.isCompleted &&
+        widget.bottle.isNotEmpty;
+    final bottleDesignSize = Size(
+      BottleWidget.designWidthFor(widget.bottle),
+      BottleWidget.designHeightFor(widget.bottle),
+    );
     if (_isCurrentlyCompleted) {
       _capController.value = 1.0;
       _burstParticles = BottleSparklesHelper.generateBurstParticles(
         widget.bottle.topColor,
-        const Size(58, 150),
+        bottleDesignSize,
       );
       _ambientSparkleController.repeat();
-    } else if (widget.bottle.isNotEmpty) {
+    } else if (widget.bottle.isNotEmpty || widget.bottle.isTallMulticolor) {
       _waveController.repeat();
     }
   }
@@ -125,16 +152,20 @@ class _BottleWidgetState extends State<BottleWidget>
       }
     }
 
-    // Bottle completion detection
-    final isNowCompleted =
-        widget.bottle.isCompleted && widget.bottle.isNotEmpty;
+    // Bottle completion detection (suppressed when a tall bottle still needs this color)
+    final isNowCompleted = !widget.suppressCompletionCap &&
+        widget.bottle.isCompleted &&
+        widget.bottle.isNotEmpty;
 
     if (!_isCurrentlyCompleted && isNowCompleted) {
       _isCurrentlyCompleted = true;
       // Bottle just completed: Trigger burst sparkles, drop cap, and haptic impact
       _burstParticles = BottleSparklesHelper.generateBurstParticles(
         widget.bottle.topColor,
-        const Size(58, 150),
+        Size(
+          BottleWidget.designWidthFor(widget.bottle),
+          BottleWidget.designHeightFor(widget.bottle),
+        ),
       );
       _sparkleBurstController.forward(from: 0.0);
       _capController.forward(from: 0.0);
@@ -153,7 +184,9 @@ class _BottleWidgetState extends State<BottleWidget>
     }
 
     // Manage wave animation lifecycle based on content
-    final needsWave = widget.bottle.isNotEmpty && !_isCurrentlyCompleted;
+    final needsWave =
+        (widget.bottle.isNotEmpty || widget.bottle.isTallMulticolor) &&
+            !_isCurrentlyCompleted;
     if (needsWave && !_waveController.isAnimating) {
       _waveController.repeat();
     } else if (!needsWave && _waveController.isAnimating) {
@@ -217,13 +250,13 @@ class _BottleWidgetState extends State<BottleWidget>
                 scaleY: bottleScaleY,
                 alignment: Alignment.bottomCenter,
                 child: SizedBox(
-                  width: BottleWidget.displayWidth,
-                  height: BottleWidget.displayHeight,
+                  width: BottleWidget.displayWidthFor(widget.bottle),
+                  height: BottleWidget.displayHeightFor(widget.bottle),
                   child: FittedBox(
                     fit: BoxFit.fill,
                     child: SizedBox(
-                      width: BottleWidget.designWidth,
-                      height: BottleWidget.designHeight,
+                      width: BottleWidget.designWidthFor(widget.bottle),
+                      height: BottleWidget.designHeightFor(widget.bottle),
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [

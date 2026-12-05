@@ -429,6 +429,7 @@ class StorageService extends GetxService {
   }
 
   bool isLevelUnlocked(int levelId) {
+    if (kDebugMode) return true;
     return levelId <= unlockedLevel.value;
   }
 
