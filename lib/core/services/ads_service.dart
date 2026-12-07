@@ -10,7 +10,7 @@ import 'storage_service.dart';
 
 /// Reusable Google Mobile Ads service managing Banners, Interstitials, and Rewarded ads.
 /// Debug builds use Google's official test ad unit IDs; release builds use production IDs.
-class AdsService extends GetxService {
+class AdsService extends GetxService with WidgetsBindingObserver {
   static AdsService get to => Get.find<AdsService>();
 
   static String get bannerAdUnitId {
@@ -73,45 +73,112 @@ class AdsService extends GetxService {
   /// How long the "Opening Sponsor Ad..." loader waits for an on-demand rewarded ad.
   static const Duration _rewardedOnDemandTimeout = Duration(seconds: 4);
 
+  /// Refresh interval for the continuous bottom banner while on the Game Screen.
+  static const Duration _gameBannerRefreshInterval = Duration(seconds: 55);
+
+  /// Periodic watchdog interval while the Game Screen banner is mounted.
+  static const Duration _gameBannerWatchdogInterval = Duration(seconds: 25);
+
   // --- State ---
+  bool _isDisposed = false;
   bool _isInitialized = false;
   bool _consentChecked = false;
   bool _canRequestAds = false;
   Future<void>? _inFlightConsent;
+  Future<void>? _inFlightInit;
+  DateTime? _lastInitAttemptAt;
 
   DateTime? _lastConnectivityCheck;
   bool _lastConnectivityResult = true;
+  Future<bool>? _inFlightConnectivityCheck;
 
-  /// Fast connectivity check with 1200ms timeout.
-  /// Results are cached for 3 seconds to avoid duplicate DNS lookups on rapid taps.
+  /// Fast, reliable connectivity check.
+  /// - Races DNS lookups and direct TCP socket probes (bypassing cold DNS wakeup).
+  /// - Returns `true` immediately as soon as any probe succeeds; returns `false`
+  ///   immediately when all probes fail (e.g. mobile data / Wi-Fi off).
+  /// - Caches only positive (`true`) results for 3 seconds so retries never see a stale `false`.
   Future<bool> checkInternetConnection({bool force = false}) async {
     if (kIsWeb) return true;
     final now = DateTime.now();
     if (!force &&
+        _lastConnectivityResult &&
         _lastConnectivityCheck != null &&
         now.difference(_lastConnectivityCheck!) < const Duration(seconds: 3)) {
-      return _lastConnectivityResult;
+      return true;
     }
 
+    if (!force && _inFlightConnectivityCheck != null) {
+      return _inFlightConnectivityCheck!;
+    }
+
+    final future = _runConnectivityCheck();
+    _inFlightConnectivityCheck = future;
     try {
-      final result = await InternetAddress.lookup('google.com')
-          .timeout(const Duration(milliseconds: 1200));
-      _lastConnectivityResult =
-          result.isNotEmpty && result[0].rawAddress.isNotEmpty;
-    } on SocketException catch (_) {
-      _lastConnectivityResult = false;
-    } on TimeoutException catch (_) {
-      _lastConnectivityResult = false;
-    } catch (_) {
-      _lastConnectivityResult = false;
+      return await future;
+    } finally {
+      if (identical(_inFlightConnectivityCheck, future)) {
+        _inFlightConnectivityCheck = null;
+      }
+    }
+  }
+
+  Future<bool> _runConnectivityCheck() async {
+    const probeTimeout = Duration(milliseconds: 2500);
+    final probes = <Future<bool>>[
+      _probeSocket('1.1.1.1', 53, probeTimeout),
+      _probeSocket('8.8.8.8', 53, probeTimeout),
+      _probeDns('google.com', probeTimeout),
+      _probeDns('cloudflare.com', probeTimeout),
+    ];
+
+    final completer = Completer<bool>();
+    var remaining = probes.length;
+
+    for (final probe in probes) {
+      probe.then((ok) {
+        if (completer.isCompleted) return;
+        if (ok) {
+          completer.complete(true);
+        } else {
+          remaining--;
+          if (remaining == 0) {
+            completer.complete(false);
+          }
+        }
+      });
     }
 
-    _lastConnectivityCheck = DateTime.now();
-    return _lastConnectivityResult;
+    final connected = await completer.future;
+    _lastConnectivityResult = connected;
+    _lastConnectivityCheck = connected ? DateTime.now() : null;
+    return connected;
+  }
+
+  Future<bool> _probeDns(String host, Duration timeout) async {
+    try {
+      final result = await InternetAddress.lookup(host).timeout(timeout);
+      return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _probeSocket(String host, int port, Duration timeout) async {
+    Socket? socket;
+    try {
+      socket = await Socket.connect(host, port, timeout: timeout);
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      try {
+        socket?.destroy();
+      } catch (_) {}
+    }
   }
 
   final _BannerSlotState _homeBanner = _BannerSlotState('Home');
-  final _BannerSlotState _gameBanner = _BannerSlotState('Game');
+  final _BannerSlotState _gameBanner = _BannerSlotState('Game', continuousOnScreen: true);
 
   /// Kept for backwards compatibility with existing listeners.
   RxBool get isBannerLoaded => _homeBanner.isLoaded;
@@ -133,6 +200,7 @@ class AdsService extends GetxService {
 
   /// True while any full-screen ad (interstitial or rewarded) is on screen.
   bool _isShowingFullScreenAd = false;
+  bool _isPreparingRewardedAd = false;
   DateTime? _lastFullScreenAdClosedAt;
 
   /// Whether a full-screen ad is currently being presented.
@@ -140,10 +208,30 @@ class AdsService extends GetxService {
 
   Future<AdsService> init() async {
     if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      WidgetsBinding.instance.addObserver(this);
       // Don't block app startup on the SDK handshake (it can take seconds on slow networks).
       unawaited(_initializeSdk());
     }
     return this;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_isDisposed) return;
+    if (state == AppLifecycleState.resumed) {
+      if (_gameBanner.activeMounts > 0 || _gameBanner.wasOpened) {
+        final force = _gameBanner.wasOpened;
+        _gameBanner.wasOpened = false;
+        ensureGameBannerLoaded(forceRefresh: force);
+      }
+      if (_homeBanner.activeMounts > 0 || _homeBanner.wasOpened) {
+        final force = _homeBanner.wasOpened;
+        _homeBanner.wasOpened = false;
+        _ensureSlotBannerLoaded(_homeBanner, bannerAdUnitId, forceRefresh: force);
+      }
+      preloadInterstitialAd();
+      preloadRewardedAd();
+    }
   }
 
   Future<void> _ensureConsent() {
@@ -218,51 +306,131 @@ class AdsService extends GetxService {
     _isInitialized = true;
   }
 
-  Future<void> _initializeSdk() async {
-    try {
-      await _ensureConsent();
-      if (_canRequestAds) {
-        await _ensureMobileAdsInitialized();
-        loadHomeBanner();
-        loadGameBanner();
-        _loadInterstitialAd();
-        _loadRewardedAd();
-      }
-    } catch (e) {
-      debugPrint('AdsService: Initialization failed: $e');
+  Future<void> _initializeSdk() {
+    if (_isDisposed) return Future.value();
+    if (_isInitialized && _canRequestAds) return Future.value();
+    if (_inFlightInit != null) return _inFlightInit!;
+
+    final lastAttempt = _lastInitAttemptAt;
+    if (lastAttempt != null &&
+        DateTime.now().difference(lastAttempt) < const Duration(seconds: 5)) {
+      return Future.value();
     }
+    _lastInitAttemptAt = DateTime.now();
+
+    _inFlightInit = () async {
+      try {
+        await _ensureConsent();
+        if (_isDisposed) return;
+        if (_canRequestAds) {
+          await _ensureMobileAdsInitialized();
+          if (_isDisposed) return;
+          loadHomeBanner();
+          loadGameBanner();
+          _loadInterstitialAd();
+          _loadRewardedAd();
+        }
+      } catch (e) {
+        debugPrint('AdsService: Initialization failed: $e');
+      } finally {
+        _inFlightInit = null;
+      }
+    }();
+    return _inFlightInit!;
   }
 
   static Duration _retryDelay(int attempts) =>
-      Duration(seconds: (attempts * 4).clamp(4, 30));
+      Duration(seconds: (attempts * 4).clamp(4, 20));
 
   // ---------------------------------------------------------------------------
   // Banners
   // ---------------------------------------------------------------------------
 
-  void loadHomeBanner() => _loadBanner(_homeBanner, bannerAdUnitId);
+  void loadHomeBanner() => _ensureSlotBannerLoaded(_homeBanner, bannerAdUnitId);
 
-  void loadGameBanner() => _loadBanner(_gameBanner, gameBannerAdUnitId);
+  void loadGameBanner() => ensureGameBannerLoaded();
 
-  void _loadBanner(_BannerSlotState slot, String adUnitId, {bool isRetry = false}) {
-    if (!_isInitialized || !_canRequestAds || adUnitId.isEmpty) return;
-    if (slot.isLoading || (slot.isLoaded.value && slot.ad != null)) return;
-    if (!isRetry) {
-      // Explicit screen open re-arms paused background retries, while still
-      // respecting active backoff cooldowns.
+  /// Ensures the Game Screen bottom banner is loaded and visible, or refreshes it
+  /// seamlessly if [forceRefresh] is true or the current banner is stale.
+  /// Safe to call on any user action: no-ops immediately if a fresh banner is already showing.
+  void ensureGameBannerLoaded({bool forceRefresh = false}) =>
+      _ensureSlotBannerLoaded(_gameBanner, gameBannerAdUnitId, forceRefresh: forceRefresh);
+
+  void _ensureSlotBannerLoaded(
+    _BannerSlotState slot,
+    String adUnitId, {
+    bool forceRefresh = false,
+  }) {
+    if (_isDisposed || slot.isDisposed || adUnitId.isEmpty) return;
+
+    if (!_isInitialized || !_canRequestAds) {
+      if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+        unawaited(_initializeSdk().then((_) {
+          if (!_isDisposed && !slot.isDisposed && _isInitialized && _canRequestAds) {
+            _ensureSlotBannerLoaded(slot, adUnitId, forceRefresh: forceRefresh);
+          }
+        }));
+      }
+      return;
+    }
+
+    if (slot.isLoaded.value && slot.ad != null) {
+      final isStale = slot.continuousOnScreen &&
+          slot.loadedAt != null &&
+          DateTime.now().difference(slot.loadedAt!) >= _gameBannerRefreshInterval;
+      if ((forceRefresh || isStale) && !slot.isLoading) {
+        _loadBanner(slot, adUnitId, forceReplace: true, resetRetries: true);
+      }
+      return;
+    }
+
+    // Banner is not currently loaded: clear any paused cooldown and fetch immediately.
+    _loadBanner(slot, adUnitId, resetRetries: true);
+  }
+
+  void _loadBanner(
+    _BannerSlotState slot,
+    String adUnitId, {
+    bool isRetry = false,
+    bool forceReplace = false,
+    bool resetRetries = false,
+  }) {
+    if (_isDisposed || slot.isDisposed || !_isInitialized || !_canRequestAds || adUnitId.isEmpty) {
+      return;
+    }
+    if (slot.isLoading) return;
+
+    final hasVisibleAd = slot.isLoaded.value && slot.ad != null;
+    if (hasVisibleAd && !forceReplace) return;
+
+    if (resetRetries) {
+      slot.retryAttempts = 0;
+      slot.nextAttemptAt = null;
+      slot.retryTimer?.cancel();
+      slot.retryTimer = null;
+    } else if (!isRetry) {
       final next = slot.nextAttemptAt;
       if (next != null && DateTime.now().isBefore(next)) return;
       if (slot.retryAttempts > _maxAutoRetries) {
         slot.retryAttempts = 0;
       }
-    } else if (slot.retryAttempts > _maxAutoRetries) {
+    } else if (!slot.continuousOnScreen &&
+        slot.activeMounts <= 0 &&
+        slot.retryAttempts > _maxAutoRetries) {
       return;
     }
 
     slot.isLoading = true;
-    slot.ad?.dispose();
-    slot.ad = null;
-    slot.isLoaded.value = false;
+    slot.retryTimer?.cancel();
+    slot.retryTimer = null;
+
+    if (!hasVisibleAd) {
+      slot.ad?.dispose();
+      slot.ad = null;
+      slot.isLoaded.value = false;
+    }
+    slot.pendingAd?.dispose();
+    slot.pendingAd = null;
 
     final banner = BannerAd(
       adUnitId: adUnitId,
@@ -270,36 +438,154 @@ class AdsService extends GetxService {
       request: const AdRequest(),
       listener: BannerAdListener(
         onAdLoaded: (ad) {
+          if (_isDisposed || slot.isDisposed) {
+            ad.dispose();
+            return;
+          }
           debugPrint('AdsService: ${slot.name} Banner loaded.');
-          slot.ad = ad as BannerAd;
+          final loadedBanner = ad as BannerAd;
+          final previousAd = identical(slot.ad, loadedBanner) ? null : slot.ad;
+          if (identical(slot.pendingAd, loadedBanner)) {
+            slot.pendingAd = null;
+          }
+          slot.ad = loadedBanner;
+          slot.loadedAt = DateTime.now();
           slot.isLoading = false;
           slot.retryAttempts = 0;
           slot.nextAttemptAt = null;
+          slot.wasOpened = false;
           slot.isLoaded.value = true;
+          slot.version.value++;
+
+          if (previousAd != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              previousAd.dispose();
+            });
+          }
         },
         onAdFailedToLoad: (ad, error) {
           debugPrint('AdsService: ${slot.name} Banner failed: ${error.message} (Code: ${error.code})');
+          if (_isDisposed || slot.isDisposed) {
+            ad.dispose();
+            return;
+          }
+          slot.isLoading = false;
+
+          if (identical(slot.pendingAd, ad)) {
+            slot.pendingAd = null;
+            ad.dispose();
+            _scheduleBannerRetry(slot, adUnitId, forceReplace: true);
+            return;
+          }
+
+          // If an already-visible banner fails an internal AdMob auto-refresh, keep the
+          // existing banner on screen and schedule a fresh replacement instead of hiding it.
+          if (identical(slot.ad, ad) && slot.isLoaded.value) {
+            _scheduleBannerRetry(slot, adUnitId, forceReplace: true);
+            return;
+          }
+
           ad.dispose();
           if (identical(slot.ad, ad)) slot.ad = null;
           slot.isLoaded.value = false;
-          slot.isLoading = false;
-          slot.retryAttempts++;
-
-          final delay = _retryDelay(slot.retryAttempts);
-          slot.nextAttemptAt = DateTime.now().add(delay);
-          if (slot.retryAttempts <= _maxAutoRetries) {
-            Future.delayed(delay, () => _loadBanner(slot, adUnitId, isRetry: true));
+          _scheduleBannerRetry(slot, adUnitId, forceReplace: false);
+        },
+        onAdOpened: (ad) {
+          slot.wasOpened = true;
+        },
+        onAdClosed: (ad) {
+          debugPrint('AdsService: ${slot.name} Banner closed, loading fresh ad.');
+          if (_isDisposed || slot.isDisposed) return;
+          slot.wasOpened = false;
+          if (identical(slot.ad, ad)) {
+            slot.ad = null;
+            slot.isLoaded.value = false;
+            slot.version.value++;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              ad.dispose();
+            });
           }
+          _loadBanner(slot, adUnitId, resetRetries: true);
         },
       ),
     );
-    slot.ad = banner;
+
+    if (hasVisibleAd) {
+      slot.pendingAd = banner;
+    } else {
+      slot.ad = banner;
+    }
     banner.load();
+  }
+
+  void _scheduleBannerRetry(
+    _BannerSlotState slot,
+    String adUnitId, {
+    required bool forceReplace,
+  }) {
+    if (_isDisposed || slot.isDisposed) return;
+    slot.retryAttempts++;
+    final delay = _retryDelay(slot.retryAttempts);
+    slot.nextAttemptAt = DateTime.now().add(delay);
+
+    final shouldRetry = slot.continuousOnScreen ||
+        slot.activeMounts > 0 ||
+        slot.retryAttempts <= _maxAutoRetries;
+    if (shouldRetry) {
+      slot.retryTimer?.cancel();
+      slot.retryTimer = Timer(delay, () {
+        if (!_isDisposed && !slot.isDisposed) {
+          _loadBanner(
+            slot,
+            adUnitId,
+            isRetry: true,
+            forceReplace: forceReplace,
+          );
+        }
+      });
+    }
+  }
+
+  void _onGameBannerMounted() {
+    if (_isDisposed || _gameBanner.isDisposed) return;
+    final hadMountedBefore = _gameBanner.hadMountedView;
+    ensureGameBannerLoaded(forceRefresh: hadMountedBefore);
+
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS) && !Get.testMode) {
+      _gameBanner.refreshTimer ??= Timer.periodic(_gameBannerWatchdogInterval, (_) {
+        if (_isDisposed || _gameBanner.isDisposed || _gameBanner.activeMounts <= 0) {
+          _gameBanner.refreshTimer?.cancel();
+          _gameBanner.refreshTimer = null;
+          return;
+        }
+        ensureGameBannerLoaded();
+      });
+    }
+  }
+
+  void _onGameBannerUnmounted() {
+    _gameBanner.refreshTimer?.cancel();
+    _gameBanner.refreshTimer = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_isDisposed || _gameBanner.isDisposed || _gameBanner.activeMounts > 0) return;
+      final oldAd = _gameBanner.ad;
+      if (oldAd != null) {
+        _gameBanner.ad = null;
+        _gameBanner.isLoaded.value = false;
+        _gameBanner.version.value++;
+        oldAd.dispose();
+      }
+      ensureGameBannerLoaded();
+    });
   }
 
   Widget getHomeBannerWidget() => _BannerAdSlot(slot: _homeBanner);
 
-  Widget getGameBannerWidget() => _BannerAdSlot(slot: _gameBanner);
+  Widget getGameBannerWidget() => _BannerAdSlot(
+        slot: _gameBanner,
+        onMounted: _onGameBannerMounted,
+        onAllUnmounted: _onGameBannerUnmounted,
+      );
 
   // ---------------------------------------------------------------------------
   // Interstitial
@@ -516,14 +802,19 @@ class AdsService extends GetxService {
     void fail({bool notify = true}) {
       if (finished) return;
       finished = true;
+      _isPreparingRewardedAd = false;
       if (notify) _showAdUnavailableMessage();
       onAdFailed?.call();
     }
 
-    if (_isShowingFullScreenAd) {
-      fail(notify: false);
+    if (_isShowingFullScreenAd || _isPreparingRewardedAd) {
+      if (!finished) {
+        finished = true;
+        onAdFailed?.call();
+      }
       return;
     }
+    _isPreparingRewardedAd = true;
 
     // Instant offline check: Never show the blocking loader if offline
     final hasInternet = await checkInternetConnection();
@@ -565,6 +856,7 @@ class AdsService extends GetxService {
     void present() {
       if (finished) return;
       finished = true;
+      _isPreparingRewardedAd = false;
       _displayCachedRewardedAd(
         onUserEarnedReward: onUserEarnedReward,
         onAdClosed: onAdClosed,
@@ -659,6 +951,10 @@ class AdsService extends GetxService {
       debugPrint('AdsService: Error showing rewarded ad: $e');
       adToShow.dispose();
       _isShowingFullScreenAd = false;
+      _loadRewardedAd();
+      if (_gameBanner.activeMounts > 0) {
+        ensureGameBannerLoaded();
+      }
       _showAdUnavailableMessage();
       onAdFailed?.call();
     }
@@ -674,6 +970,9 @@ class AdsService extends GetxService {
   void _onFullScreenAdClosed() {
     _isShowingFullScreenAd = false;
     _lastFullScreenAdClosedAt = DateTime.now();
+    if (_gameBanner.activeMounts > 0) {
+      ensureGameBannerLoaded();
+    }
   }
 
   void _showAdUnavailableMessage() {
@@ -727,8 +1026,12 @@ class AdsService extends GetxService {
 
   @override
   void onClose() {
-    _homeBanner.ad?.dispose();
-    _gameBanner.ad?.dispose();
+    _isDisposed = true;
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      WidgetsBinding.instance.removeObserver(this);
+    }
+    _homeBanner.disposeAll();
+    _gameBanner.disposeAll();
     _interstitialAd?.dispose();
     _rewardedAd?.dispose();
     super.onClose();
@@ -737,25 +1040,57 @@ class AdsService extends GetxService {
 
 /// Mutable state for one banner placement.
 class _BannerSlotState {
-  _BannerSlotState(this.name);
+  _BannerSlotState(this.name, {this.continuousOnScreen = false});
 
   final String name;
+  final bool continuousOnScreen;
+
   BannerAd? ad;
+  BannerAd? pendingAd;
   final RxBool isLoaded = false.obs;
+  final RxInt version = 0.obs;
   bool isLoading = false;
   int retryAttempts = 0;
   DateTime? nextAttemptAt;
+  DateTime? loadedAt;
+  bool wasOpened = false;
+  bool hadMountedView = false;
+  bool isDisposed = false;
+
+  int activeMounts = 0;
+  Timer? retryTimer;
+  Timer? refreshTimer;
 
   /// The mounted [_BannerAdSlot] currently allowed to render the AdWidget.
   /// A BannerAd may only be in the widget tree once; during route transitions two
   /// screens can briefly coexist, which otherwise throws "AdWidget is already in the Widget tree".
   final Rxn<Object> owner = Rxn<Object>();
+
+  void disposeAll() {
+    isDisposed = true;
+    retryTimer?.cancel();
+    retryTimer = null;
+    refreshTimer?.cancel();
+    refreshTimer = null;
+    pendingAd?.dispose();
+    pendingAd = null;
+    ad?.dispose();
+    ad = null;
+    isLoaded.value = false;
+    isLoading = false;
+  }
 }
 
 class _BannerAdSlot extends StatefulWidget {
-  const _BannerAdSlot({required this.slot});
+  const _BannerAdSlot({
+    required this.slot,
+    this.onMounted,
+    this.onAllUnmounted,
+  });
 
   final _BannerSlotState slot;
+  final VoidCallback? onMounted;
+  final VoidCallback? onAllUnmounted;
 
   @override
   State<_BannerAdSlot> createState() => _BannerAdSlotState();
@@ -767,17 +1102,26 @@ class _BannerAdSlotState extends State<_BannerAdSlot> {
   @override
   void initState() {
     super.initState();
+    widget.slot.activeMounts++;
     widget.slot.owner.value ??= _token;
+    widget.onMounted?.call();
   }
 
   @override
   void dispose() {
     final slot = widget.slot;
+    slot.activeMounts = (slot.activeMounts - 1).clamp(0, 999);
+    slot.hadMountedView = true;
     if (slot.owner.value == _token) {
       // Defer: changing an Rx during unmount would rebuild another widget while the tree is locked.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (slot.owner.value == _token) slot.owner.value = null;
+        if (!slot.isDisposed && slot.owner.value == _token) {
+          slot.owner.value = null;
+        }
       });
+    }
+    if (slot.activeMounts == 0) {
+      widget.onAllUnmounted?.call();
     }
     super.dispose();
   }
@@ -788,12 +1132,13 @@ class _BannerAdSlotState extends State<_BannerAdSlot> {
     return Obx(() {
       final owner = slot.owner.value;
       final loaded = slot.isLoaded.value;
+      final _ = slot.version.value;
       final ad = slot.ad;
 
       if (owner == null) {
         // Previous owner went away; claim the banner after this frame.
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) slot.owner.value ??= _token;
+          if (mounted && !slot.isDisposed) slot.owner.value ??= _token;
         });
         return const SizedBox.shrink();
       }

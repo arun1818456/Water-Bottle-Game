@@ -29,6 +29,16 @@ class StorageService extends GetxService {
   static const String _keyEquippedBottle = 'asm_equipped_bottle';
   static const String _keyBackgrounds = 'asm_unlocked_backgrounds';
   static const String _keyEquippedBackground = 'asm_equipped_background';
+  static const String _keyEffectStyles = 'asm_unlocked_effects';
+  static const String _keyEquippedEffect = 'asm_equipped_effect';
+  static const String _keyHintPackCount = 'asm_booster_hint_count';
+  static const String _keyExtraBottlePackCount = 'asm_booster_bottle_count';
+  static const String _keyRevealPackCount = 'asm_booster_reveal_count';
+  static const String _keyStreakFreezeCount = 'asm_streak_freeze_count';
+  static const String _keyLeaderboardFrames = 'asm_unlocked_lb_frames';
+  static const String _keyEquippedLeaderboardFrame = 'asm_equipped_lb_frame';
+  static const String _keyLeaderboardBadges = 'asm_unlocked_lb_badges';
+  static const String _keyEquippedLeaderboardBadge = 'asm_equipped_lb_badge';
 
   static const String _keySound = 'asm_sound_enabled';
   static const String _keyMusic = 'asm_music_enabled';
@@ -62,6 +72,18 @@ class StorageService extends GetxService {
   final RxString equippedBottleSkin = 'glass'.obs;
   final RxList<String> unlockedBackgrounds = <String>['ocean'].obs;
   final RxString equippedBackground = 'ocean'.obs;
+  final RxList<String> unlockedEffectStyles = <String>['classic'].obs;
+  final RxString equippedEffectStyle = 'classic'.obs;
+
+  final RxInt hintPackCount = 0.obs;
+  final RxInt extraBottlePackCount = 0.obs;
+  final RxInt revealPackCount = 0.obs;
+  final RxInt streakFreezeCount = 0.obs;
+
+  final RxList<String> unlockedLeaderboardFrames = <String>['classic'].obs;
+  final RxString equippedLeaderboardFrame = 'classic'.obs;
+  final RxList<String> unlockedLeaderboardBadges = <String>['none'].obs;
+  final RxString equippedLeaderboardBadge = 'none'.obs;
 
   final RxBool soundEnabled = true.obs;
   final RxMusicEnabled musicEnabled = RxMusicEnabled(true);
@@ -111,6 +133,35 @@ class StorageService extends GetxService {
       unlockedBackgrounds.assignAll(['ocean']);
     }
     equippedBackground.value = _prefs.getString(_keyEquippedBackground) ?? 'ocean';
+
+    final effectsList = _prefs.getStringList(_keyEffectStyles);
+    if (effectsList != null && effectsList.isNotEmpty) {
+      unlockedEffectStyles.assignAll(effectsList);
+    } else {
+      unlockedEffectStyles.assignAll(['classic']);
+    }
+    equippedEffectStyle.value = _prefs.getString(_keyEquippedEffect) ?? 'classic';
+
+    hintPackCount.value = _prefs.getInt(_keyHintPackCount) ?? 0;
+    extraBottlePackCount.value = _prefs.getInt(_keyExtraBottlePackCount) ?? 0;
+    revealPackCount.value = _prefs.getInt(_keyRevealPackCount) ?? 0;
+    streakFreezeCount.value = _prefs.getInt(_keyStreakFreezeCount) ?? 0;
+
+    final lbFramesList = _prefs.getStringList(_keyLeaderboardFrames);
+    if (lbFramesList != null && lbFramesList.isNotEmpty) {
+      unlockedLeaderboardFrames.assignAll(lbFramesList);
+    } else {
+      unlockedLeaderboardFrames.assignAll(['classic']);
+    }
+    equippedLeaderboardFrame.value = _prefs.getString(_keyEquippedLeaderboardFrame) ?? 'classic';
+
+    final lbBadgesList = _prefs.getStringList(_keyLeaderboardBadges);
+    if (lbBadgesList != null && lbBadgesList.isNotEmpty) {
+      unlockedLeaderboardBadges.assignAll(lbBadgesList);
+    } else {
+      unlockedLeaderboardBadges.assignAll(['none']);
+    }
+    equippedLeaderboardBadge.value = _prefs.getString(_keyEquippedLeaderboardBadge) ?? 'none';
 
     // Load audio, vibration & accessibility settings
     soundEnabled.value = _prefs.getBool(_keySound) ?? true;
@@ -345,6 +396,93 @@ class StorageService extends GetxService {
       }
     }
 
+    // 9b. Unlocked & Equipped Pour/Victory Effects
+    if (data.containsKey('unlockedEffectStyles') && data['unlockedEffectStyles'] is List) {
+      final cloudEffects = List<String>.from(
+        (data['unlockedEffectStyles'] as List).map((e) => e.toString()),
+      );
+      final mergedEffects = Set<String>.from(unlockedEffectStyles)..addAll(cloudEffects);
+      unlockedEffectStyles.assignAll(mergedEffects);
+      await _prefs.setStringList(_keyEffectStyles, unlockedEffectStyles.toList());
+    }
+    if (data.containsKey('equippedEffectStyle') && data['equippedEffectStyle'] is String) {
+      final cloudEffect = data['equippedEffectStyle'] as String;
+      if (cloudEffect.isNotEmpty && unlockedEffectStyles.contains(cloudEffect)) {
+        if (isLocalFresh || equippedEffectStyle.value == 'classic') {
+          equippedEffectStyle.value = cloudEffect;
+          await _prefs.setString(_keyEquippedEffect, cloudEffect);
+        }
+      }
+    }
+
+    // 9c. Booster Pack Inventory (always preserve max count so purchased packs are never lost)
+    if (data.containsKey('hintPackCount') && data['hintPackCount'] is int) {
+      final cloudHints = data['hintPackCount'] as int;
+      if (cloudHints > hintPackCount.value) {
+        hintPackCount.value = cloudHints;
+        await _prefs.setInt(_keyHintPackCount, cloudHints);
+      }
+    }
+    if (data.containsKey('extraBottlePackCount') && data['extraBottlePackCount'] is int) {
+      final cloudBottles = data['extraBottlePackCount'] as int;
+      if (cloudBottles > extraBottlePackCount.value) {
+        extraBottlePackCount.value = cloudBottles;
+        await _prefs.setInt(_keyExtraBottlePackCount, cloudBottles);
+      }
+    }
+    if (data.containsKey('revealPackCount') && data['revealPackCount'] is int) {
+      final cloudReveals = data['revealPackCount'] as int;
+      if (cloudReveals > revealPackCount.value) {
+        revealPackCount.value = cloudReveals;
+        await _prefs.setInt(_keyRevealPackCount, cloudReveals);
+      }
+    }
+    if (data.containsKey('streakFreezeCount') && data['streakFreezeCount'] is int) {
+      final cloudFreezes = data['streakFreezeCount'] as int;
+      if (cloudFreezes > streakFreezeCount.value) {
+        streakFreezeCount.value = cloudFreezes;
+        await _prefs.setInt(_keyStreakFreezeCount, cloudFreezes);
+      }
+    }
+
+    // 9d. Leaderboard Frames & Badges
+    if (data.containsKey('unlockedLeaderboardFrames') && data['unlockedLeaderboardFrames'] is List) {
+      final cloudFrames = List<String>.from(
+        (data['unlockedLeaderboardFrames'] as List).map((e) => e.toString()),
+      );
+      unlockedLeaderboardFrames.assignAll(
+        Set<String>.from(unlockedLeaderboardFrames)..addAll(cloudFrames),
+      );
+      await _prefs.setStringList(_keyLeaderboardFrames, unlockedLeaderboardFrames.toList());
+    }
+    if (data.containsKey('equippedLeaderboardFrame') && data['equippedLeaderboardFrame'] is String) {
+      final cloudFrame = data['equippedLeaderboardFrame'] as String;
+      if (cloudFrame.isNotEmpty && unlockedLeaderboardFrames.contains(cloudFrame)) {
+        if (isLocalFresh || equippedLeaderboardFrame.value == 'classic') {
+          equippedLeaderboardFrame.value = cloudFrame;
+          await _prefs.setString(_keyEquippedLeaderboardFrame, cloudFrame);
+        }
+      }
+    }
+    if (data.containsKey('unlockedLeaderboardBadges') && data['unlockedLeaderboardBadges'] is List) {
+      final cloudBadges = List<String>.from(
+        (data['unlockedLeaderboardBadges'] as List).map((e) => e.toString()),
+      );
+      unlockedLeaderboardBadges.assignAll(
+        Set<String>.from(unlockedLeaderboardBadges)..addAll(cloudBadges),
+      );
+      await _prefs.setStringList(_keyLeaderboardBadges, unlockedLeaderboardBadges.toList());
+    }
+    if (data.containsKey('equippedLeaderboardBadge') && data['equippedLeaderboardBadge'] is String) {
+      final cloudBadge = data['equippedLeaderboardBadge'] as String;
+      if (cloudBadge.isNotEmpty && unlockedLeaderboardBadges.contains(cloudBadge)) {
+        if (isLocalFresh || equippedLeaderboardBadge.value == 'none') {
+          equippedLeaderboardBadge.value = cloudBadge;
+          await _prefs.setString(_keyEquippedLeaderboardBadge, cloudBadge);
+        }
+      }
+    }
+
     // 10. User Name, PhotoUrl & CountryFlag (write directly without marking cloud dirty)
     if (data.containsKey('userName') && data['userName'] is String && (data['userName'] as String).isNotEmpty) {
       final cloudName = data['userName'] as String;
@@ -416,6 +554,15 @@ class StorageService extends GetxService {
       await _prefs.setInt(_keyUnlockedLevel, unlockedLevel.value);
     }
 
+    onDataChanged?.call();
+  }
+
+  /// Unlocks the next level when the player skips a stuck level using coins.
+  Future<void> unlockNextLevelAfterSkip(int levelId) async {
+    if (levelId >= unlockedLevel.value) {
+      unlockedLevel.value = levelId + 1;
+      await _prefs.setInt(_keyUnlockedLevel, unlockedLevel.value);
+    }
     onDataChanged?.call();
   }
 
@@ -495,6 +642,91 @@ class StorageService extends GetxService {
     }
   }
 
+  Future<bool> buyAndUnlockEffectStyle(EffectStyleType effect) async {
+    if (unlockedEffectStyles.contains(effect.name)) {
+      equippedEffectStyle.value = effect.name;
+      await _prefs.setString(_keyEquippedEffect, effect.name);
+      onDataChanged?.call();
+      return true;
+    }
+
+    if (await spendCoins(effect.price)) {
+      unlockedEffectStyles.add(effect.name);
+      equippedEffectStyle.value = effect.name;
+      await _prefs.setStringList(_keyEffectStyles, unlockedEffectStyles.toList());
+      await _prefs.setString(_keyEquippedEffect, effect.name);
+      onDataChanged?.call();
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> equipEffectStyle(String effectName) async {
+    if (unlockedEffectStyles.contains(effectName)) {
+      equippedEffectStyle.value = effectName;
+      await _prefs.setString(_keyEquippedEffect, effectName);
+      onDataChanged?.call();
+    }
+  }
+
+  // --- Booster Pack Inventory ---
+
+  Future<bool> buyBoosterPack(BoosterPackType pack) async {
+    if (!await spendCoins(pack.price)) {
+      return false;
+    }
+
+    switch (pack.category) {
+      case BoosterCategory.hint:
+        hintPackCount.value += pack.quantity;
+        await _prefs.setInt(_keyHintPackCount, hintPackCount.value);
+        break;
+      case BoosterCategory.extraBottle:
+        extraBottlePackCount.value += pack.quantity;
+        await _prefs.setInt(_keyExtraBottlePackCount, extraBottlePackCount.value);
+        break;
+      case BoosterCategory.revealHidden:
+        revealPackCount.value += pack.quantity;
+        await _prefs.setInt(_keyRevealPackCount, revealPackCount.value);
+        break;
+      case BoosterCategory.bundle:
+        hintPackCount.value += 5;
+        extraBottlePackCount.value += 3;
+        revealPackCount.value += 3;
+        await _prefs.setInt(_keyHintPackCount, hintPackCount.value);
+        await _prefs.setInt(_keyExtraBottlePackCount, extraBottlePackCount.value);
+        await _prefs.setInt(_keyRevealPackCount, revealPackCount.value);
+        break;
+    }
+
+    onDataChanged?.call();
+    return true;
+  }
+
+  Future<bool> consumeHintPack() async {
+    if (hintPackCount.value <= 0) return false;
+    hintPackCount.value--;
+    await _prefs.setInt(_keyHintPackCount, hintPackCount.value);
+    onDataChanged?.call();
+    return true;
+  }
+
+  Future<bool> consumeExtraBottlePack() async {
+    if (extraBottlePackCount.value <= 0) return false;
+    extraBottlePackCount.value--;
+    await _prefs.setInt(_keyExtraBottlePackCount, extraBottlePackCount.value);
+    onDataChanged?.call();
+    return true;
+  }
+
+  Future<bool> consumeRevealPack() async {
+    if (revealPackCount.value <= 0) return false;
+    revealPackCount.value--;
+    await _prefs.setInt(_keyRevealPackCount, revealPackCount.value);
+    onDataChanged?.call();
+    return true;
+  }
+
   // --- Settings ---
 
   Future<void> setSoundEnabled(bool enabled) async {
@@ -546,6 +778,11 @@ class StorageService extends GetxService {
 
     if (lastDailyClaimDate.value == yesterday) {
       dailyStreak.value += 1;
+    } else if (isStreakBroken() && streakFreezeCount.value > 0) {
+      // Auto-consume 1 Streak Freeze to preserve streak progression
+      streakFreezeCount.value--;
+      await _prefs.setInt(_keyStreakFreezeCount, streakFreezeCount.value);
+      dailyStreak.value += 1;
     } else {
       // Streak broken or brand new
       dailyStreak.value = 1;
@@ -563,11 +800,107 @@ class StorageService extends GetxService {
     return rewardCoins;
   }
 
+  /// Purchases a Streak Freeze item using coins to guard against a missed day.
+  Future<bool> buyStreakFreeze() async {
+    if (!await spendCoins(AppConstants.streakRepairCoinCost)) {
+      return false;
+    }
+    streakFreezeCount.value++;
+    await _prefs.setInt(_keyStreakFreezeCount, streakFreezeCount.value);
+    onDataChanged?.call();
+    return true;
+  }
+
+  /// Repairs a broken daily streak using coins so today's claim continues the streak.
+  Future<bool> restoreBrokenStreakWithCoins() async {
+    if (!isStreakBroken()) return false;
+    if (!await spendCoins(AppConstants.streakRepairCoinCost)) {
+      return false;
+    }
+    final yesterday = _yesterdayDateString;
+    lastDailyClaimDate.value = yesterday;
+    await _prefs.setString(_keyDailyLastClaim, yesterday);
+    onDataChanged?.call();
+    return true;
+  }
+
+  /// Repairs a broken daily streak without spending coins (e.g. after watching a Rewarded Ad
+  /// or consuming a Streak Freeze).
+  Future<bool> restoreBrokenStreakFree({bool consumeFreezeIfAvailable = false}) async {
+    if (!isStreakBroken()) return false;
+    if (consumeFreezeIfAvailable) {
+      if (streakFreezeCount.value <= 0) return false;
+      streakFreezeCount.value--;
+      await _prefs.setInt(_keyStreakFreezeCount, streakFreezeCount.value);
+    }
+    final yesterday = _yesterdayDateString;
+    lastDailyClaimDate.value = yesterday;
+    await _prefs.setString(_keyDailyLastClaim, yesterday);
+    onDataChanged?.call();
+    return true;
+  }
+
   Future<void> resetDailyStreak() async {
     dailyStreak.value = 0;
     lastDailyClaimDate.value = '';
     await _prefs.setInt(_keyDailyStreak, 0);
     await _prefs.setString(_keyDailyLastClaim, '');
+  }
+
+  // --- Leaderboard Profile Frames & Badges ---
+
+  Future<bool> buyAndUnlockLeaderboardFrame(LeaderboardFrameType frame) async {
+    if (unlockedLeaderboardFrames.contains(frame.name)) {
+      equippedLeaderboardFrame.value = frame.name;
+      await _prefs.setString(_keyEquippedLeaderboardFrame, frame.name);
+      onDataChanged?.call();
+      return true;
+    }
+
+    if (await spendCoins(frame.price)) {
+      unlockedLeaderboardFrames.add(frame.name);
+      equippedLeaderboardFrame.value = frame.name;
+      await _prefs.setStringList(_keyLeaderboardFrames, unlockedLeaderboardFrames.toList());
+      await _prefs.setString(_keyEquippedLeaderboardFrame, frame.name);
+      onDataChanged?.call();
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> equipLeaderboardFrame(String frameName) async {
+    if (unlockedLeaderboardFrames.contains(frameName)) {
+      equippedLeaderboardFrame.value = frameName;
+      await _prefs.setString(_keyEquippedLeaderboardFrame, frameName);
+      onDataChanged?.call();
+    }
+  }
+
+  Future<bool> buyAndUnlockLeaderboardBadge(LeaderboardBadgeType badge) async {
+    if (unlockedLeaderboardBadges.contains(badge.name)) {
+      equippedLeaderboardBadge.value = badge.name;
+      await _prefs.setString(_keyEquippedLeaderboardBadge, badge.name);
+      onDataChanged?.call();
+      return true;
+    }
+
+    if (await spendCoins(badge.price)) {
+      unlockedLeaderboardBadges.add(badge.name);
+      equippedLeaderboardBadge.value = badge.name;
+      await _prefs.setStringList(_keyLeaderboardBadges, unlockedLeaderboardBadges.toList());
+      await _prefs.setString(_keyEquippedLeaderboardBadge, badge.name);
+      onDataChanged?.call();
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> equipLeaderboardBadge(String badgeName) async {
+    if (unlockedLeaderboardBadges.contains(badgeName)) {
+      equippedLeaderboardBadge.value = badgeName;
+      await _prefs.setString(_keyEquippedLeaderboardBadge, badgeName);
+      onDataChanged?.call();
+    }
   }
 
   // --- Google Onboarding / Promo Dialog Flag ---
@@ -605,6 +938,8 @@ class StorageService extends GetxService {
               'stars': u.stars,
               'level': u.level,
               'isCurrentUser': u.isCurrentUser,
+              'frameType': u.frameType,
+              'badgeType': u.badgeType,
             })
         .toList();
     await _prefs.setString(_keyCachedLeaderboard, jsonEncode(serialized));
@@ -639,6 +974,8 @@ class StorageService extends GetxService {
             stars: (item['stars'] as int?) ?? 0,
             level: (item['level'] as int?) ?? 1,
             isCurrentUser: false,
+            frameType: (item['frameType'] as String?) ?? 'classic',
+            badgeType: (item['badgeType'] as String?) ?? 'none',
           ),
         );
       }
@@ -663,6 +1000,8 @@ class StorageService extends GetxService {
           stars: myStars,
           level: myLevel,
           isCurrentUser: true,
+          frameType: equippedLeaderboardFrame.value,
+          badgeType: equippedLeaderboardBadge.value,
         ),
       ];
 
@@ -687,6 +1026,8 @@ class StorageService extends GetxService {
           stars: u.stars,
           level: u.level,
           isCurrentUser: u.isCurrentUser,
+          frameType: u.frameType,
+          badgeType: u.badgeType,
         );
       }
 
@@ -722,6 +1063,16 @@ class StorageService extends GetxService {
     await _prefs.remove(_keyEquippedBottle);
     await _prefs.remove(_keyBackgrounds);
     await _prefs.remove(_keyEquippedBackground);
+    await _prefs.remove(_keyEffectStyles);
+    await _prefs.remove(_keyEquippedEffect);
+    await _prefs.remove(_keyHintPackCount);
+    await _prefs.remove(_keyExtraBottlePackCount);
+    await _prefs.remove(_keyRevealPackCount);
+    await _prefs.remove(_keyStreakFreezeCount);
+    await _prefs.remove(_keyLeaderboardFrames);
+    await _prefs.remove(_keyEquippedLeaderboardFrame);
+    await _prefs.remove(_keyLeaderboardBadges);
+    await _prefs.remove(_keyEquippedLeaderboardBadge);
     await _prefs.remove(_keyDailyLastClaim);
     await _prefs.remove(_keyDailyStreak);
     await _prefs.remove(_keyUserId);
@@ -742,6 +1093,16 @@ class StorageService extends GetxService {
     equippedBottleSkin.value = 'glass';
     unlockedBackgrounds.assignAll(['ocean']);
     equippedBackground.value = 'ocean';
+    unlockedEffectStyles.assignAll(['classic']);
+    equippedEffectStyle.value = 'classic';
+    hintPackCount.value = 0;
+    extraBottlePackCount.value = 0;
+    revealPackCount.value = 0;
+    streakFreezeCount.value = 0;
+    unlockedLeaderboardFrames.assignAll(['classic']);
+    equippedLeaderboardFrame.value = 'classic';
+    unlockedLeaderboardBadges.assignAll(['none']);
+    equippedLeaderboardBadge.value = 'none';
     dailyStreak.value = 0;
     lastDailyClaimDate.value = '';
     userEmail.value = '';
@@ -761,6 +1122,16 @@ class StorageService extends GetxService {
     equippedBottleSkin.value = 'glass';
     unlockedBackgrounds.assignAll(['ocean']);
     equippedBackground.value = 'ocean';
+    unlockedEffectStyles.assignAll(['classic']);
+    equippedEffectStyle.value = 'classic';
+    hintPackCount.value = 0;
+    extraBottlePackCount.value = 0;
+    revealPackCount.value = 0;
+    streakFreezeCount.value = 0;
+    unlockedLeaderboardFrames.assignAll(['classic']);
+    equippedLeaderboardFrame.value = 'classic';
+    unlockedLeaderboardBadges.assignAll(['none']);
+    equippedLeaderboardBadge.value = 'none';
     soundEnabled.value = true;
     musicEnabled.value = true;
     vibrationEnabled.value = true;

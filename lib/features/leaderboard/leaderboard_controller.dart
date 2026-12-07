@@ -13,6 +13,8 @@ class LeaderboardUser {
   final int stars;
   final int level;
   final bool isCurrentUser;
+  final String frameType;
+  final String badgeType;
 
   LeaderboardUser({
     required this.rank,
@@ -23,6 +25,8 @@ class LeaderboardUser {
     required this.stars,
     required this.level,
     this.isCurrentUser = false,
+    this.frameType = 'classic',
+    this.badgeType = 'none',
   });
 }
 
@@ -147,6 +151,8 @@ class LeaderboardController extends GetxController {
       stars: userTotalStars.value,
       level: storage.unlockedLevel.value,
       isCurrentUser: true,
+      frameType: storage.equippedLeaderboardFrame.value,
+      badgeType: storage.equippedLeaderboardBadge.value,
     );
     leaderboardUsers.assignAll([user]);
     currentUserRank.value = 1;
@@ -163,6 +169,8 @@ class LeaderboardController extends GetxController {
     final myPhoto = storage.userPhotoUrl.value;
     final myFlag = storage.getOrCreateCountryFlag();
     final myName = storage.getOrCreateUserName();
+    final myFrame = storage.equippedLeaderboardFrame.value;
+    final myBadge = storage.equippedLeaderboardBadge.value;
 
     final List<LeaderboardUser> updatedList = [];
 
@@ -182,6 +190,8 @@ class LeaderboardController extends GetxController {
           stars: resolvedStars,
           level: resolvedLevel,
           isCurrentUser: true,
+          frameType: myFrame,
+          badgeType: myBadge,
         ));
       } else {
         updatedList.add(u);
@@ -198,6 +208,8 @@ class LeaderboardController extends GetxController {
         stars: myStars,
         level: myLevel,
         isCurrentUser: true,
+        frameType: myFrame,
+        badgeType: myBadge,
       ));
     }
 
@@ -220,6 +232,8 @@ class LeaderboardController extends GetxController {
         stars: u.stars,
         level: u.level,
         isCurrentUser: u.isCurrentUser,
+        frameType: u.frameType,
+        badgeType: u.badgeType,
       );
     }
 
@@ -264,11 +278,36 @@ class LeaderboardController extends GetxController {
           x.countryFlag != y.countryFlag ||
           x.stars != y.stars ||
           x.level != y.level ||
-          x.isCurrentUser != y.isCurrentUser) {
+          x.isCurrentUser != y.isCurrentUser ||
+          x.frameType != y.frameType ||
+          x.badgeType != y.badgeType) {
         return false;
       }
     }
     return true;
+  }
+
+  /// Applies newly equipped Leaderboard Frame & Badge immediately in memory.
+  void syncCurrentUserStyle() {
+    final myFrame = storage.equippedLeaderboardFrame.value;
+    final myBadge = storage.equippedLeaderboardBadge.value;
+    for (var i = 0; i < leaderboardUsers.length; i++) {
+      final u = leaderboardUsers[i];
+      if (u.isCurrentUser) {
+        leaderboardUsers[i] = LeaderboardUser(
+          rank: u.rank,
+          name: u.name,
+          photoUrl: u.photoUrl,
+          avatarEmoji: u.avatarEmoji,
+          countryFlag: u.countryFlag,
+          stars: u.stars,
+          level: u.level,
+          isCurrentUser: true,
+          frameType: myFrame,
+          badgeType: myBadge,
+        );
+      }
+    }
   }
 
   void onBackPressed() {

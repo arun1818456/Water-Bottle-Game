@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/services/audio_service.dart';
 import '../../../core/services/storage_service.dart';
 
@@ -9,12 +10,16 @@ class PauseDialog extends StatelessWidget {
   final VoidCallback onResume;
   final VoidCallback onRestart;
   final VoidCallback onHome;
+  final VoidCallback? onSkipLevel;
+  final int skipLevelCoinCost;
 
   const PauseDialog({
     super.key,
     required this.onResume,
     required this.onRestart,
     required this.onHome,
+    this.onSkipLevel,
+    this.skipLevelCoinCost = AppConstants.skipLevelCoinCost,
   });
 
   @override
@@ -315,6 +320,75 @@ class PauseDialog extends StatelessWidget {
             ),
 
             const SizedBox(height: 12),
+
+            if (onSkipLevel != null) ...[
+              Builder(
+                builder: (context) {
+                  final coins = storage.coins.value;
+                  final canSkip = coins >= skipLevelCoinCost;
+                  return Opacity(
+                    opacity: canSkip ? 1.0 : 0.55,
+                    child: GestureDetector(
+                      onTap: () {
+                        AudioService.to.playButtonClick();
+                        if (!canSkip) {
+                          Get.snackbar(
+                            'Not Enough Coins',
+                            'Need $skipLevelCoinCost coins to skip level (you have $coins).',
+                            snackPosition: SnackPosition.BOTTOM,
+                            backgroundColor: const Color(0xFF143767),
+                            colorText: Colors.white,
+                            duration: const Duration(seconds: 2),
+                          );
+                          return;
+                        }
+                        Get.back();
+                        onSkipLevel!();
+                      },
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0A2240).withValues(alpha: 0.8),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: const Color(0xFFFFD54F).withValues(alpha: 0.55),
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.skip_next_rounded,
+                                  color: Color(0xFFFFD54F),
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'SKIP LEVEL ($skipLevelCoinCost COINS)',
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    letterSpacing: 0.7,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
 
             // Home Button (Purple Accent Glass)
             GestureDetector(

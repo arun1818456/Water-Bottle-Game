@@ -18,6 +18,7 @@ import '../widgets/bottle_widget.dart';
 import '../widgets/defeat_dialog.dart';
 import '../widgets/leaderboard_rank_up_dialog.dart';
 import '../widgets/pause_dialog.dart';
+import '../widgets/power_up_choice_dialog.dart';
 import '../widgets/victory_dialog.dart';
 import '../../leaderboard/leaderboard_controller.dart';
 
@@ -68,9 +69,13 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
   final RxBool showCelebration = false.obs;
   final RxBool showDifficultySplash = false.obs;
   final RxBool isColorblindMode = false.obs;
+  final RxBool allHiddenLayersRevealed = false.obs;
+
+  bool get hasHiddenLayers => bottles.any((b) => b.hiddenIndices.isNotEmpty);
 
   void toggleColorblindMode() {
     isColorblindMode.value = !isColorblindMode.value;
+    AdsService.to.ensureGameBannerLoaded();
   }
 
   // 0 = choose the filled bottle, 1 = choose the empty bottle.
@@ -150,11 +155,12 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
     undoUsedCount.value = 0;
     hintUsedCount.value = 0;
     extraBottlesAdded.value = 0;
+    allHiddenLayersRevealed.value = false;
     tutorialStep.value = 0;
 
     AdsService.to.preloadRewardedAd();
     AdsService.to.preloadInterstitialAd();
-    AdsService.to.loadGameBanner();
+    AdsService.to.ensureGameBannerLoaded();
 
     if (isTutorial) {
       difficulty.value = 'Tutorial';
@@ -219,6 +225,7 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
   }
 
   void onBottleTapped(int index) {
+    AdsService.to.ensureGameBannerLoaded();
     if (isPouring.value || isGameWon.value) return;
 
     // Clear active hint indicators on user action
@@ -643,7 +650,11 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
           onUndo: () => undoMove(),
           onRestart: () => restartLevel(),
           onAddBottle: () => addExtraEmptyBottleWithAd(),
+          onAddBottleWithCoins: () => addExtraEmptyBottleWithCoins(),
+          onAddBottleFromPack: () => useExtraBottleFromPack(),
+          onSkipLevel: isTutorial ? null : () => skipLevelWithCoins(),
           extraBottleDisabled: extraBottleDisabled,
+          extraBottlePackCount: StorageService.to.extraBottlePackCount.value,
         ),
         barrierDismissible: false,
       );
@@ -651,6 +662,7 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
   }
 
   void undoMove() {
+    AdsService.to.ensureGameBannerLoaded();
     if (isPouring.value || moveHistory.isEmpty) return;
 
     AudioService.to.playButtonClick();
@@ -658,6 +670,11 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
 
     final lastMove = moveHistory.removeLast();
     lastMove.undo(bottles);
+    if (allHiddenLayersRevealed.value) {
+      for (final b in bottles) {
+        b.hiddenIndices.clear();
+      }
+    }
     bottles.refresh();
 
     undoUsedCount.value++;
@@ -667,30 +684,89 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
   }
 
   Future<void> requestHint() async {
+    AdsService.to.ensureGameBannerLoaded();
     if (isPouring.value || isGameWon.value) return;
 
     if (hintUsedCount.value < AppConstants.freeHintsPerLevel) {
       // Free hint
       _provideHint();
-    } else {
-      // Ad required
-      final hasInternet = await AdsService.to.checkInternetConnection();
-      if (!hasInternet) {
-        InternetRequiredDialog.show(
-          title: 'Internet Required',
-          message: 'An internet connection is required to watch the ad and get a hint. Please connect to the internet and try again.',
-        );
-        return;
-      }
-
-      AudioService.to.playButtonClick();
-      AdsService.to.showRewardedAd(
-        customOfflineMessage: 'An internet connection is required to watch the ad and get a hint. Please connect to the internet and try again.',
-        onUserEarnedReward: (reward) {
-          _provideHint();
-        },
-      );
+      return;
     }
+
+    final hint = WaterSortSolver.findNextHint(bottles);
+    if (hint == null) {
+      Get.snackbar(
+        'No Solution Found',
+        'Consider using Undo, Extra Bottle, or Restart.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.black87,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 2),
+      );
+      return;
+    }
+
+    AudioService.to.playButtonClick();
+    Get.dialog(
+      PowerUpChoiceDialog(
+        title: 'GET A HINT',
+        description: 'Highlight the next best move to solve this puzzle.',
+        icon: Icons.lightbulb_outline_rounded,
+        accentColor: const Color(0xFF00E676),
+        coinCost: AppConstants.hintCoinCost,
+        packCount: StorageService.to.hintPackCount.value,
+        onUsePack: () => useHintFromPack(),
+        onUseCoins: () async {
+          final paid = await StorageService.to.spendCoins(AppConstants.hintCoinCost);
+          if (paid && !isClosed) {
+            _provideHint();
+          }
+        },
+        onWatchAd: () async {
+          final hasInternet = await AdsService.to.checkInternetConnection();
+          if (!hasInternet) {
+            InternetRequiredDialog.show(
+              title: 'Internet Required',
+              message:
+                  'An internet connection is required to watch the ad and get a hint. Please connect to the internet and try again.',
+            );
+            return;
+          }
+          AdsService.to.showRewardedAd(
+            customOfflineMessage:
+                'An internet connection is required to watch the ad and get a hint. Please connect to the internet and try again.',
+            onUserEarnedReward: (reward) {
+              if (!isClosed) _provideHint();
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Future<bool> useHintFromPack() async {
+    AdsService.to.ensureGameBannerLoaded();
+    if (isPouring.value || isGameWon.value) return false;
+
+    final hint = WaterSortSolver.findNextHint(bottles);
+    if (hint == null) {
+      Get.snackbar(
+        'No Solution Found',
+        'Consider using Undo, Extra Bottle, or Restart.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.black87,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    }
+
+    final consumed = await StorageService.to.consumeHintPack();
+    if (!consumed) return false;
+    if (!isClosed) {
+      _provideHint();
+    }
+    return true;
   }
 
   void _provideHint() {
@@ -715,7 +791,59 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
     }
   }
 
+  /// Opens choice dialog to add an extra bottle using Pack, Coins, or by watching an Ad.
+  void requestExtraEmptyBottle() {
+    AdsService.to.ensureGameBannerLoaded();
+    if (isPouring.value || isGameWon.value || extraBottleDisabled) return;
+
+    AudioService.to.playButtonClick();
+    Get.dialog(
+      PowerUpChoiceDialog(
+        title: 'EXTRA BOTTLE',
+        description: 'Add 1 extra empty bottle to unlock more sorting space.',
+        icon: Icons.add_circle_outline_rounded,
+        accentColor: const Color(0xFF00E5FF),
+        coinCost: AppConstants.extraBottleCoinCost,
+        packCount: StorageService.to.extraBottlePackCount.value,
+        onUsePack: () => useExtraBottleFromPack(),
+        onUseCoins: () => addExtraEmptyBottleWithCoins(),
+        onWatchAd: () => addExtraEmptyBottleWithAd(),
+      ),
+    );
+  }
+
+  Future<bool> useExtraBottleFromPack() async {
+    AdsService.to.ensureGameBannerLoaded();
+    if (isPouring.value || isGameWon.value || extraBottleDisabled) return false;
+    final consumed = await StorageService.to.consumeExtraBottlePack();
+    if (!consumed) return false;
+    addExtraEmptyBottle();
+    return true;
+  }
+
+  Future<bool> addExtraEmptyBottleWithCoins() async {
+    AdsService.to.ensureGameBannerLoaded();
+    if (isPouring.value || isGameWon.value || extraBottleDisabled) return false;
+
+    final paid = await StorageService.to.spendCoins(AppConstants.extraBottleCoinCost);
+    if (!paid) {
+      Get.snackbar(
+        'Not Enough Coins',
+        'You need ${AppConstants.extraBottleCoinCost} coins to add an extra bottle.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF143767),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    }
+
+    addExtraEmptyBottle();
+    return true;
+  }
+
   Future<void> addExtraEmptyBottleWithAd() async {
+    AdsService.to.ensureGameBannerLoaded();
     if (isPouring.value || isGameWon.value || extraBottleDisabled) return;
 
     final hasInternet = await AdsService.to.checkInternetConnection();
@@ -745,6 +873,121 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
     HapticFeedbackHelper.mediumImpact();
   }
 
+  /// Opens choice dialog to reveal all ? mystery layers using Pack, Coins, or Watch Ad.
+  void requestRevealHiddenLayers() {
+    AdsService.to.ensureGameBannerLoaded();
+    if (isTutorial || isPouring.value || isGameWon.value || !hasHiddenLayers) return;
+
+    AudioService.to.playButtonClick();
+    Get.dialog(
+      PowerUpChoiceDialog(
+        title: 'REVEAL ? LAYERS',
+        description: 'Reveal all hidden mystery colors on the board for this level.',
+        icon: Icons.auto_awesome_rounded,
+        accentColor: const Color(0xFFFFD54F),
+        coinCost: AppConstants.revealHiddenLayersCoinCost,
+        packCount: StorageService.to.revealPackCount.value,
+        onUsePack: () => useRevealFromPack(),
+        onUseCoins: () => revealHiddenLayersWithCoins(),
+        onWatchAd: () => revealHiddenLayersWithAd(),
+      ),
+    );
+  }
+
+  Future<bool> useRevealFromPack() async {
+    AdsService.to.ensureGameBannerLoaded();
+    if (isTutorial || isPouring.value || isGameWon.value || !hasHiddenLayers) {
+      return false;
+    }
+    final consumed = await StorageService.to.consumeRevealPack();
+    if (!consumed) return false;
+    revealAllHiddenLayers();
+    return true;
+  }
+
+  Future<bool> revealHiddenLayersWithCoins() async {
+    AdsService.to.ensureGameBannerLoaded();
+    if (isTutorial || isPouring.value || isGameWon.value || !hasHiddenLayers) {
+      return false;
+    }
+
+    final paid = await StorageService.to.spendCoins(AppConstants.revealHiddenLayersCoinCost);
+    if (!paid) {
+      Get.snackbar(
+        'Not Enough Coins',
+        'You need ${AppConstants.revealHiddenLayersCoinCost} coins to reveal hidden layers.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF143767),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    }
+
+    revealAllHiddenLayers();
+    return true;
+  }
+
+  Future<void> revealHiddenLayersWithAd() async {
+    AdsService.to.ensureGameBannerLoaded();
+    if (isTutorial || isPouring.value || isGameWon.value || !hasHiddenLayers) {
+      return;
+    }
+
+    final hasInternet = await AdsService.to.checkInternetConnection();
+    if (!hasInternet) {
+      InternetRequiredDialog.show(
+        title: 'Internet Required',
+        message: 'An internet connection is required to watch the ad and reveal hidden layers. Please connect to the internet and try again.',
+      );
+      return;
+    }
+
+    AdsService.to.showRewardedAd(
+      customOfflineMessage: 'An internet connection is required to watch the ad and reveal hidden layers. Please connect to the internet and try again.',
+      onUserEarnedReward: (reward) {
+        if (!isClosed) revealAllHiddenLayers();
+      },
+    );
+  }
+
+  void revealAllHiddenLayers() {
+    allHiddenLayersRevealed.value = true;
+    for (final b in bottles) {
+      b.hiddenIndices.clear();
+    }
+    bottles.refresh();
+    AudioService.to.playBottleTapSound();
+    HapticFeedbackHelper.mediumImpact();
+  }
+
+  /// Skips the current stuck level by spending [AppConstants.skipLevelCoinCost] coins.
+  Future<bool> skipLevelWithCoins() async {
+    AdsService.to.ensureGameBannerLoaded();
+    if (isTutorial || isPouring.value || isGameWon.value) return false;
+
+    final paid = await StorageService.to.spendCoins(AppConstants.skipLevelCoinCost);
+    if (!paid) {
+      Get.snackbar(
+        'Not Enough Coins',
+        'You need ${AppConstants.skipLevelCoinCost} coins to skip Level ${levelId.value}.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF143767),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    }
+
+    await StorageService.to.unlockNextLevelAfterSkip(levelId.value);
+    if (isClosed) return true;
+
+    AudioService.to.playButtonClick();
+    HapticFeedbackHelper.mediumImpact();
+    nextLevel();
+    return true;
+  }
+
   void nextLevel() {
     loadLevel(levelId.value + 1);
   }
@@ -760,6 +1003,7 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
   }
 
   void openPauseMenu() {
+    AdsService.to.ensureGameBannerLoaded();
     if (isPouring.value || isGameWon.value) return;
     AudioService.to.playButtonClick();
     Get.dialog(
@@ -767,6 +1011,7 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
         onResume: () {},
         onRestart: () => restartLevel(),
         onHome: () => Get.back(),
+        onSkipLevel: isTutorial ? null : () => skipLevelWithCoins(),
       ),
     );
   }

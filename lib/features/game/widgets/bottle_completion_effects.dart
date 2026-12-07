@@ -31,31 +31,81 @@ class BottleSparkleParticle {
 
 /// Helper generating high-energy burst sparkles around bottle
 class BottleSparklesHelper {
-  static List<BottleSparkleParticle> generateBurstParticles(int? colorId, Size bottleSize) {
+  static List<BottleSparkleParticle> generateBurstParticles(
+    int? colorId,
+    Size bottleSize, {
+    String effectStyle = 'classic',
+  }) {
     final rand = Random();
     final particles = <BottleSparkleParticle>[];
 
     final palette = colorId != null ? AppColors.getLiquidPalette(colorId) : null;
-    final colorOptions = [
-      const Color(0xFFFFD700), // Rich Gold
-      const Color(0xFFFFF176), // Bright Yellow Gold
-      const Color(0xFFFFFFFF), // Pure Brilliant White
-      if (palette != null) palette.highlight,
-      if (palette != null) palette.base,
-      const Color(0xFF00E5FF), // Bright Cyan Sparkle
-      const Color(0xFFFF4081), // Pink Pop Sparkle
-    ];
+    final List<Color> colorOptions;
+    switch (effectStyle) {
+      case 'prism':
+        colorOptions = const [
+          Color(0xFFFF5252),
+          Color(0xFFFFAB40),
+          Color(0xFFFFEE58),
+          Color(0xFF69F0AE),
+          Color(0xFF40C4FF),
+          Color(0xFFE040FB),
+          Colors.white,
+        ];
+        break;
+      case 'golden':
+        colorOptions = const [
+          Color(0xFFFFD700),
+          Color(0xFFFFF59D),
+          Color(0xFFFFB300),
+          Color(0xFFFFE082),
+          Colors.white,
+        ];
+        break;
+      case 'plasma':
+        colorOptions = const [
+          Color(0xFF00E5FF),
+          Color(0xFF00FFCC),
+          Color(0xFF7C4DFF),
+          Color(0xFFE040FB),
+          Colors.white,
+        ];
+        break;
+      case 'confetti':
+        colorOptions = const [
+          Color(0xFFFF4081),
+          Color(0xFFFFD740),
+          Color(0xFF00E676),
+          Color(0xFF00E5FF),
+          Color(0xFFFF6E40),
+          Color(0xFF7C4DFF),
+          Colors.white,
+        ];
+        break;
+      case 'classic':
+      default:
+        colorOptions = [
+          const Color(0xFFFFD700),
+          const Color(0xFFFFF176),
+          const Color(0xFFFFFFFF),
+          if (palette != null) palette.highlight,
+          if (palette != null) palette.base,
+          const Color(0xFF00E5FF),
+          const Color(0xFFFF4081),
+        ];
+        break;
+    }
 
+    final count = effectStyle == 'classic' ? 24 : 30;
     final centerX = bottleSize.width * 0.5;
     final neckY = bottleSize.height * 0.12;
 
-    for (var i = 0; i < 24; i++) {
-      final angle = (i / 24.0) * 2 * pi + (rand.nextDouble() - 0.5) * 0.4;
-      final speed = 35.0 + rand.nextDouble() * 55.0;
+    for (var i = 0; i < count; i++) {
+      final angle = (i / count) * 2 * pi + (rand.nextDouble() - 0.5) * 0.4;
+      final speed = 35.0 + rand.nextDouble() * 58.0;
       final vx = cos(angle) * speed;
-      final vy = sin(angle) * speed - 20.0; // Strong upward & outward burst
+      final vy = sin(angle) * speed - 20.0;
 
-      // Origin points around neck and upper third of bottle
       final startY = neckY + rand.nextDouble() * (bottleSize.height * 0.4);
       final startX = centerX + (rand.nextDouble() - 0.5) * (bottleSize.width * 0.5);
 
@@ -80,6 +130,7 @@ class BottleSparklesHelper {
 /// Custom painter rendering animated bottle cap, sparkle burst, and ambient magical stars
 class BottleCompletionPainter extends CustomPainter {
   final String skinType;
+  final String effectStyle;
   final double capProgress; // 0.0 (hidden above) -> 1.0 (firmly capped)
   final double burstProgress; // 0.0 -> 1.0 (sparkle explosion)
   final double ambientPhase; // Looping 0.0 -> 2*PI for gentle continuous twinkling
@@ -88,6 +139,7 @@ class BottleCompletionPainter extends CustomPainter {
 
   BottleCompletionPainter({
     required this.skinType,
+    this.effectStyle = 'classic',
     required this.capProgress,
     required this.burstProgress,
     required this.ambientPhase,
@@ -295,6 +347,74 @@ class BottleCompletionPainter extends CustomPainter {
       canvas.drawRRect(headRect, headPaint);
       canvas.drawRRect(headRect, strokePaint);
 
+    } else if (skinType == 'diamond') {
+      // Diamond Prism Crown Cap
+      headPaint.shader = LinearGradient(
+        colors: [
+          Colors.white.withAlpha(alpha255),
+          const Color(0xFFB2FEFA).withAlpha(alpha255),
+          const Color(0xFF00B8D4).withAlpha(alpha255),
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(headRect.outerRect);
+      plugPaint.color = const Color(0xFF0097A7).withAlpha(alpha255);
+      strokePaint.color = const Color(0xFFE0FFFF).withAlpha(alpha255);
+      canvas.drawRRect(plugRect, plugPaint);
+      canvas.drawRRect(headRect, headPaint);
+      canvas.drawRRect(headRect, strokePaint);
+
+    } else if (skinType == 'galaxy') {
+      // Cosmic Nebula Cap
+      headPaint.shader = LinearGradient(
+        colors: [
+          const Color(0xFFE040FB).withAlpha(alpha255),
+          const Color(0xFF4A148C).withAlpha(alpha255),
+          const Color(0xFF1A0B3B).withAlpha(alpha255),
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(headRect.outerRect);
+      plugPaint.color = const Color(0xFF311B92).withAlpha(alpha255);
+      strokePaint.color = const Color(0xFFE1BEE7).withAlpha(alpha255);
+      canvas.drawRRect(plugRect, plugPaint);
+      canvas.drawRRect(headRect, headPaint);
+      canvas.drawRRect(headRect, strokePaint);
+
+    } else if (skinType == 'lava') {
+      // Molten Magma Core Cap
+      headPaint.shader = LinearGradient(
+        colors: [
+          const Color(0xFFFFAB40).withAlpha(alpha255),
+          const Color(0xFFFF5722).withAlpha(alpha255),
+          const Color(0xFF4E1609).withAlpha(alpha255),
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(headRect.outerRect);
+      plugPaint.color = const Color(0xFFBF360C).withAlpha(alpha255);
+      strokePaint.color = const Color(0xFFFFCC80).withAlpha(alpha255);
+      canvas.drawRRect(plugRect, plugPaint);
+      canvas.drawRRect(headRect, headPaint);
+      canvas.drawRRect(headRect, strokePaint);
+
+    } else if (skinType == 'cyber') {
+      // Cyber Core Holographic Cap
+      headPaint.shader = LinearGradient(
+        colors: [
+          const Color(0xFF00FFCC).withAlpha(alpha255),
+          const Color(0xFF1A237E).withAlpha(alpha255),
+          const Color(0xFFFF4081).withAlpha(alpha255),
+        ],
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+      ).createShader(headRect.outerRect);
+      plugPaint.color = const Color(0xFF004D40).withAlpha(alpha255);
+      strokePaint.color = const Color(0xFF00FFCC).withAlpha(alpha255);
+      canvas.drawRRect(plugRect, plugPaint);
+      canvas.drawRRect(headRect, headPaint);
+      canvas.drawRRect(headRect, strokePaint);
+
     } else {
       // Default: Premium Natural Oak Cork with Golden Seal Ring
       headPaint.shader = LinearGradient(
@@ -368,6 +488,26 @@ class BottleCompletionPainter extends CustomPainter {
         gleamPaint,
       );
     }
+
+    // Optional Royal Crown / Effect Crest on top of cap when equipped
+    if (effectStyle == 'golden' || effectStyle == 'confetti') {
+      final crestColor = effectStyle == 'golden'
+          ? const Color(0xFFFFD700).withAlpha(alpha255)
+          : const Color(0xFF00E5FF).withAlpha(alpha255);
+      final crestPaint = Paint()..color = crestColor;
+      final cx = headRect.center.dx;
+      final topY = headRect.top;
+      final crown = Path()
+        ..moveTo(cx - 7, topY)
+        ..lineTo(cx - 8, topY - 6)
+        ..lineTo(cx - 3, topY - 2)
+        ..lineTo(cx, topY - 8)
+        ..lineTo(cx + 3, topY - 2)
+        ..lineTo(cx + 8, topY - 6)
+        ..lineTo(cx + 7, topY)
+        ..close();
+      canvas.drawPath(crown, crestPaint);
+    }
   }
 
   void _drawBurstSparkles(Canvas canvas, Size size) {
@@ -375,14 +515,12 @@ class BottleCompletionPainter extends CustomPainter {
       final adjustedProgress = (burstProgress - p.delay) / (1.0 - p.delay);
       if (adjustedProgress <= 0.0 || adjustedProgress >= 1.0) continue;
 
-      // EaseOutQuad trajectory
       final t = adjustedProgress;
       final curvedT = Curves.easeOutCubic.transform(t);
 
       final currentX = p.startX + p.targetVx * curvedT;
       final currentY = p.startY + p.targetVy * curvedT;
 
-      // Scale: quick pop up, then shrink and fade
       final scaleFactor = (t < 0.25)
           ? (t / 0.25) * 1.3
           : (1.0 - (t - 0.25) / 0.75);
@@ -399,15 +537,10 @@ class BottleCompletionPainter extends CustomPainter {
         ..style = PaintingStyle.fill;
 
       if (p.shapeType == 0) {
-        // 4-point magic star sparkle
         _drawFourPointStar(canvas, currentSize, particlePaint);
-
-        // Core white center for diamond gleam
         final corePaint = Paint()..color = Colors.white.withAlpha(alpha);
         _drawFourPointStar(canvas, currentSize * 0.45, corePaint);
-
       } else if (p.shapeType == 1) {
-        // Diamond glint
         final diamondPath = Path()
           ..moveTo(0, -currentSize)
           ..lineTo(currentSize * 0.65, 0)
@@ -415,9 +548,7 @@ class BottleCompletionPainter extends CustomPainter {
           ..lineTo(-currentSize * 0.65, 0)
           ..close();
         canvas.drawPath(diamondPath, particlePaint);
-
       } else {
-        // Glowing round orb
         final glowPaint = Paint()
           ..color = p.color.withAlpha((alpha * 0.5).toInt())
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.0);
@@ -435,8 +566,26 @@ class BottleCompletionPainter extends CustomPainter {
       final radius = 10.0 + t * 42.0;
       final alpha = ((1.0 - t) * 200).toInt().clamp(0, 255);
 
+      final Color ringColor;
+      switch (effectStyle) {
+        case 'prism':
+          ringColor = const Color(0xFFE040FB);
+          break;
+        case 'plasma':
+          ringColor = const Color(0xFF00E5FF);
+          break;
+        case 'confetti':
+          ringColor = const Color(0xFFFF4081);
+          break;
+        case 'golden':
+        case 'classic':
+        default:
+          ringColor = const Color(0xFFFFD700);
+          break;
+      }
+
       final shockwavePaint = Paint()
-        ..color = const Color(0xFFFFD700).withAlpha(alpha)
+        ..color = ringColor.withAlpha(alpha)
         ..style = PaintingStyle.stroke
         ..strokeWidth = (1.0 - t) * 3.5
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
@@ -446,20 +595,49 @@ class BottleCompletionPainter extends CustomPainter {
         radius,
         shockwavePaint,
       );
+
+      if (effectStyle != 'classic') {
+        final outerPaint = Paint()
+          ..color = Colors.white.withAlpha((alpha * 0.65).toInt())
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (1.0 - t) * 1.8;
+        canvas.drawCircle(
+          Offset(size.width / 2, size.height * 0.12),
+          radius * 1.28,
+          outerPaint,
+        );
+      }
     }
   }
 
   void _drawAmbientSparkles(Canvas canvas, Size size) {
-    // 3 subtle magical stars gently twinkling around completed bottle
     final stars = [
       Offset(size.width * 0.15, size.height * 0.28),
       Offset(size.width * 0.85, size.height * 0.52),
       Offset(size.width * 0.22, size.height * 0.75),
     ];
 
+    final List<Color> starPalette;
+    switch (effectStyle) {
+      case 'prism':
+        starPalette = const [Color(0xFF40C4FF), Color(0xFFE040FB), Color(0xFF69F0AE)];
+        break;
+      case 'plasma':
+        starPalette = const [Color(0xFF00E5FF), Color(0xFF7C4DFF), Color(0xFF00FFCC)];
+        break;
+      case 'confetti':
+        starPalette = const [Color(0xFFFF4081), Color(0xFFFFD740), Color(0xFF00E5FF)];
+        break;
+      case 'golden':
+      case 'classic':
+      default:
+        starPalette = const [Color(0xFFFFD700), Color(0xFFFFD700), Color(0xFFFFD700)];
+        break;
+    }
+
     for (var i = 0; i < stars.length; i++) {
       final phaseOffset = i * (2 * pi / 3);
-      final intensity = (sin(ambientPhase + phaseOffset) + 1.0) / 2.0; // 0.0 to 1.0
+      final intensity = (sin(ambientPhase + phaseOffset) + 1.0) / 2.0;
 
       if (intensity > 0.2) {
         final starSize = 4.0 + intensity * 4.5;
@@ -469,7 +647,7 @@ class BottleCompletionPainter extends CustomPainter {
         canvas.translate(stars[i].dx, stars[i].dy);
         canvas.rotate((ambientPhase + phaseOffset) * 0.5);
 
-        final starPaint = Paint()..color = const Color(0xFFFFD700).withAlpha(alpha);
+        final starPaint = Paint()..color = starPalette[i % starPalette.length].withAlpha(alpha);
         _drawFourPointStar(canvas, starSize, starPaint);
 
         final whiteCenter = Paint()..color = Colors.white.withAlpha(alpha);
@@ -510,10 +688,12 @@ class BottleCompletionPainter extends CustomPainter {
 
     if (!hasActiveEffects && !oldHasActive) {
       return oldDelegate.skinType != skinType ||
+          oldDelegate.effectStyle != effectStyle ||
           oldDelegate.liquidColorId != liquidColorId;
     }
 
     return oldDelegate.skinType != skinType ||
+        oldDelegate.effectStyle != effectStyle ||
         oldDelegate.capProgress != capProgress ||
         oldDelegate.burstProgress != burstProgress ||
         oldDelegate.ambientPhase != ambientPhase ||

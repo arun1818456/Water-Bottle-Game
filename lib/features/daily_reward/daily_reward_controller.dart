@@ -21,26 +21,151 @@ class DailyRewardController extends GetxController {
     });
   }
 
-  void checkAndShowStreakBrokenDialog() {
+  Future<void> checkAndShowStreakBrokenDialog() async {
     if (_hasShownBrokenDialog) return;
     if (storage.isStreakBroken()) {
+      if (storage.streakFreezeCount.value > 0) {
+        final saved = await storage.restoreBrokenStreakFree(consumeFreezeIfAvailable: true);
+        if (saved) {
+          Get.snackbar(
+            'Streak Freeze Used! ❄️',
+            'Your ${storage.dailyStreak.value}-day streak was automatically protected.',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: const Color(0xFF0E2A52),
+            colorText: Colors.white,
+            duration: const Duration(seconds: 3),
+          );
+          return;
+        }
+      }
       _hasShownBrokenDialog = true;
-      _showStreakBrokenDialog();
+      showStreakBrokenDialog();
     }
   }
 
-  void _showStreakBrokenDialog() {
+  void showStreakBrokenDialog() {
     Get.dialog(
-      _StreakBrokenDialog(
-        onStartFresh: () async {
-          AudioService.to.playButtonClick();
-          // Reset streak and persisted claim date so Day 1 becomes active to redeem
-          await storage.resetDailyStreak();
-          Get.back();
-        },
+      Builder(
+        builder: (dialogContext) => _StreakBrokenDialog(
+          currentStreak: storage.dailyStreak.value,
+          repairCost: AppConstants.streakRepairCoinCost,
+          onRestoreWithCoins: () async {
+            final restored = await restoreStreakWithCoins(showFeedback: false);
+            if (restored) {
+              if (dialogContext.mounted && Navigator.of(dialogContext).canPop()) {
+                Navigator.of(dialogContext).pop();
+              }
+              _showStreakRestoredSnackbar();
+            }
+          },
+          onRestoreWithAd: () => restoreStreakWithAd(
+            onSuccessClose: () {
+              if (dialogContext.mounted && Navigator.of(dialogContext).canPop()) {
+                Navigator.of(dialogContext).pop();
+              }
+            },
+          ),
+          onStartFresh: () async {
+            AudioService.to.playButtonClick();
+            await storage.resetDailyStreak();
+            if (dialogContext.mounted && Navigator.of(dialogContext).canPop()) {
+              Navigator.of(dialogContext).pop();
+            }
+          },
+        ),
       ),
       barrierDismissible: false,
     );
+  }
+
+  void _showStreakRestoredSnackbar() {
+    Get.snackbar(
+      'Streak Restored! 🔥',
+      'Your ${storage.dailyStreak.value}-day streak is safe! Claim today\'s reward now.',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: const Color(0xFF0E3A2F),
+      colorText: Colors.white,
+      duration: const Duration(seconds: 2),
+    );
+  }
+
+  Future<bool> restoreStreakWithCoins({bool showFeedback = true}) async {
+    AudioService.to.playButtonClick();
+    if (!storage.isStreakBroken()) return false;
+
+    final restored = await storage.restoreBrokenStreakWithCoins();
+    if (!restored) {
+      Get.snackbar(
+        'Not Enough Coins',
+        'You need ${AppConstants.streakRepairCoinCost} coins to restore your streak.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF143767),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    }
+
+    AudioService.to.playWinSound();
+    if (showFeedback) {
+      _showStreakRestoredSnackbar();
+    }
+    return true;
+  }
+
+  Future<void> restoreStreakWithAd({VoidCallback? onSuccessClose}) async {
+    if (!storage.isStreakBroken()) return;
+
+    final hasInternet = await AdsService.to.checkInternetConnection();
+    if (!hasInternet) {
+      InternetRequiredDialog.show(
+        title: 'Internet Required',
+        message:
+            'An internet connection is required to watch the ad and restore your streak. You can also use ${AppConstants.streakRepairCoinCost} coins offline!',
+      );
+      return;
+    }
+
+    AudioService.to.playButtonClick();
+    AdsService.to.showRewardedAd(
+      customOfflineMessage:
+          'An internet connection is required to watch the ad and restore your streak.',
+      onUserEarnedReward: (reward) async {
+        final restored = await storage.restoreBrokenStreakFree();
+        if (restored) {
+          onSuccessClose?.call();
+          AudioService.to.playWinSound();
+          _showStreakRestoredSnackbar();
+        }
+      },
+    );
+  }
+
+  Future<bool> buyStreakFreezeWithCoins() async {
+    AudioService.to.playButtonClick();
+    final bought = await storage.buyStreakFreeze();
+    if (!bought) {
+      Get.snackbar(
+        'Not Enough Coins',
+        'You need ${AppConstants.streakRepairCoinCost} coins to buy a Streak Freeze.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF143767),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    }
+
+    AudioService.to.playWinSound();
+    Get.snackbar(
+      'Streak Freeze Added! ❄️',
+      'You now have ${storage.streakFreezeCount.value} Streak Freeze(s) protecting your streak.',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: const Color(0xFF0E2A52),
+      colorText: Colors.white,
+      duration: const Duration(seconds: 2),
+    );
+    return true;
   }
 
   int get currentClaimDay {
@@ -401,17 +526,30 @@ class _DailyCelebrationDialogState extends State<_DailyCelebrationDialog> {
 }
 
 class _StreakBrokenDialog extends StatelessWidget {
+  final int currentStreak;
+  final int repairCost;
+  final Future<void> Function() onRestoreWithCoins;
+  final VoidCallback onRestoreWithAd;
   final VoidCallback onStartFresh;
 
-  const _StreakBrokenDialog({required this.onStartFresh});
+  const _StreakBrokenDialog({
+    required this.currentStreak,
+    required this.repairCost,
+    required this.onRestoreWithCoins,
+    required this.onRestoreWithAd,
+    required this.onStartFresh,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final coins = StorageService.to.coins.value;
+    final canAfford = coins >= repairCost;
+
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 28),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 26),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             colors: [Color(0xFF3D0C11), Color(0xFF1E0508)],
@@ -439,134 +577,225 @@ class _StreakBrokenDialog extends StatelessWidget {
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Animated Glowing Sad Emoji Circle
-            Container(
-              width: 90,
-              height: 90,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const RadialGradient(
-                  colors: [Color(0xFFFF5252), Color(0xFFD32F2F), Color(0xFF8B0000)],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFFF5252).withValues(alpha: 0.6),
-                    blurRadius: 25,
-                    spreadRadius: 4,
-                  ),
-                ],
-              ),
-              child: const Center(
-                child: Text(
-                  '😢',
-                  style: TextStyle(fontSize: 52),
-                ),
-              ),
-            )
-                .animate()
-                .scale(duration: 600.ms, curve: Curves.elasticOut)
-                .shake(delay: 350.ms, duration: 600.ms, hz: 4),
-
-            const SizedBox(height: 20),
-
-            // Title
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [Color(0xFFFF8A8A), Color(0xFFFF3333)],
-                ).createShader(bounds),
-                child: const Text(
-                  'STREAK BROKEN!',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFF5252).withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFFF5252), width: 1),
-              ),
-              child: const FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'OH NO! DAY MISSED 💔',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFFFF8A8A),
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            const Text(
-              'You missed a day and lost your daily streak progression! Don\'t worry, start fresh today with Day 1 reward.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-                height: 1.4,
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            GestureDetector(
-              onTap: onStartFresh,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Animated Glowing Sad Emoji Circle
+              Container(
+                width: 82,
+                height: 82,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFF5252), Color(0xFFC62828)],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: const Color(0xFFFF8A8A),
-                    width: 1.5,
+                  shape: BoxShape.circle,
+                  gradient: const RadialGradient(
+                    colors: [Color(0xFFFF5252), Color(0xFFD32F2F), Color(0xFF8B0000)],
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFFFF5252).withValues(alpha: 0.4),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
+                      color: const Color(0xFFFF5252).withValues(alpha: 0.6),
+                      blurRadius: 25,
+                      spreadRadius: 4,
                     ),
                   ],
                 ),
                 child: const Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      'OK, START FRESH (DAY 1)',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: 1.2,
+                  child: Text(
+                    '😢',
+                    style: TextStyle(fontSize: 46),
+                  ),
+                ),
+              )
+                  .animate()
+                  .scale(duration: 600.ms, curve: Curves.elasticOut)
+                  .shake(delay: 350.ms, duration: 600.ms, hz: 4),
+
+              const SizedBox(height: 16),
+
+              // Title
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ShaderMask(
+                  shaderCallback: (bounds) => const LinearGradient(
+                    colors: [Color(0xFFFF8A8A), Color(0xFFFF3333)],
+                  ).createShader(bounds),
+                  child: const Text(
+                    'STREAK AT RISK!',
+                    style: TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFF5252).withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFF5252), width: 1),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$currentStreak-DAY STREAK MISSED 💔',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFFF8A8A),
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
+              Text(
+                'You missed yesterday! Repair your $currentStreak-day streak with Coins or Watch an Ad, or start fresh from Day 1.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // Option 1: Restore with Coins
+              Opacity(
+                opacity: canAfford ? 1.0 : 0.6,
+                child: GestureDetector(
+                  onTap: () => onRestoreWithCoins(),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: canAfford
+                            ? [const Color(0xFFFFD54F), const Color(0xFFFF9100)]
+                            : [Colors.grey.shade700, Colors.grey.shade800],
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: canAfford
+                          ? [
+                              BoxShadow(
+                                color: const Color(0xFFFFB300).withValues(alpha: 0.35),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.monetization_on_rounded,
+                            color: canAfford ? const Color(0xFF331B00) : Colors.white70,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'RESTORE STREAK ($repairCost COINS)',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w900,
+                              color: canAfford ? const Color(0xFF331B00) : Colors.white70,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+
+              const SizedBox(height: 10),
+
+              // Option 2: Restore Free with Ad
+              GestureDetector(
+                onTap: onRestoreWithAd,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF00E676), Color(0xFF00B0FF)],
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF00E5FF).withValues(alpha: 0.3),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.play_circle_filled_rounded,
+                          color: Color(0xFF002233),
+                          size: 21,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'RESTORE FREE (WATCH AD)',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF002233),
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              // Option 3: Start Fresh
+              GestureDetector(
+                onTap: onStartFresh,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF5252).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: const Color(0xFFFF8A8A).withValues(alpha: 0.5),
+                      width: 1.2,
+                    ),
+                  ),
+                  child: const Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'OK, START FRESH (DAY 1)',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFFF8A8A),
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

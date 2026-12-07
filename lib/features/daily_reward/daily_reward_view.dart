@@ -67,6 +67,7 @@ class _DailyRewardViewState extends State<DailyRewardView> {
               // Read reactive values inside this single top-level Obx
               final streak = controller.storage.dailyStreak.value;
               final coins = controller.storage.coins.value;
+              final freezeCount = controller.storage.streakFreezeCount.value;
               final isClaimable = controller.storage.isDailyRewardClaimable();
               final todayReward = controller.todayRewardAmount;
 
@@ -84,7 +85,12 @@ class _DailyRewardViewState extends State<DailyRewardView> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           // Streak Hero Progress Card
-                          _buildStreakHero(controller, streak, isClaimable),
+                          _buildStreakHero(
+                            controller,
+                            streak,
+                            isClaimable,
+                            freezeCount: freezeCount,
+                          ),
 
                           const SizedBox(height: 18),
 
@@ -278,8 +284,13 @@ class _DailyRewardViewState extends State<DailyRewardView> {
     );
   }
 
-  /// Modern Streak Hero Card with 7-Day milestone indicator
-  Widget _buildStreakHero(DailyRewardController controller, int streak, bool isClaimable) {
+  /// Modern Streak Hero Card with 7-Day milestone indicator & Streak Freeze pill
+  Widget _buildStreakHero(
+    DailyRewardController controller,
+    int streak,
+    bool isClaimable, {
+    required int freezeCount,
+  }) {
     final isBroken = controller.storage.isStreakBroken();
     final activeCycleDay = isClaimable ? (streak % 7) : ((streak - 1) % 7);
 
@@ -414,7 +425,7 @@ class _DailyRewardViewState extends State<DailyRewardView> {
                     const SizedBox(height: 3),
                     Text(
                       isBroken
-                          ? 'Oh no! You missed a day. Claim today\'s prize to start fresh!'
+                          ? 'Oh no! You missed a day. Restore your streak or start fresh!'
                           : (isClaimable
                               ? 'Claim today\'s prize to keep your streak going!'
                               : 'Streak saved! Come back tomorrow for Day ${((streak) % 7) + 1} reward.'),
@@ -424,6 +435,76 @@ class _DailyRewardViewState extends State<DailyRewardView> {
                       ),
                     ),
                   ],
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          // Streak Freeze / Repair Bar
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF061426).withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: const Color(0xFF80E5FF).withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.ac_unit_rounded, color: Color(0xFF80E5FF), size: 16),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Streak Freeze: $freezeCount',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: controller.buyStreakFreezeWithCoins,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF00E5FF), Color(0xFF0072FF)],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.shield_rounded, color: Colors.white, size: 15),
+                        SizedBox(width: 4),
+                        Text(
+                          '+FREEZE (${AppConstants.streakRepairCoinCost})',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -972,81 +1053,160 @@ class _DailyRewardViewState extends State<DailyRewardView> {
         ],
       ),
       child: canClaim
-          ? RepaintBoundary(
-              child: GestureDetector(
-                onTap: controller.claimTodayReward,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isBroken
-                          ? [
-                              const Color(0xFFFF7043),
-                              const Color(0xFFE65100),
-                              const Color(0xFFBF360C),
-                            ]
-                          : [
-                              const Color(0xFFFFEA79),
-                              const Color(0xFFFF9800),
-                              const Color(0xFFE65100),
-                            ],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: isBroken ? const Color(0xFFFF8A65) : const Color(0xFFFFF176),
-                      width: 1.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFFF9800).withValues(alpha: 0.5),
-                        blurRadius: 20,
-                        offset: const Offset(0, 6),
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isBroken) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: controller.restoreStreakWithCoins,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFFFD54F), Color(0xFFFF9100)],
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.monetization_on_rounded,
+                                      color: Color(0xFF331B00), size: 18),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'RESTORE (${AppConstants.streakRepairCoinCost})',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFF331B00),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                      const BoxShadow(
-                        color: Color(0xFFBF360C),
-                        offset: Offset(0, 4),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => controller.restoreStreakWithAd(),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF00E676), Color(0xFF00B0FF)],
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.play_circle_filled_rounded,
+                                      color: Color(0xFF002233), size: 18),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'RESTORE (AD)',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFF002233),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (isBroken)
-                            const Text('😢 ', style: TextStyle(fontSize: 20))
-                          else
-                            const Icon(
-                              Icons.monetization_on_rounded,
-                              color: Colors.white,
-                              size: 26,
-                            ),
-                          const SizedBox(width: 8),
-                          Text(
-                            isBroken
-                                ? 'RESTART STREAK (+$todayReward COINS)'
-                                : 'CLAIM TODAY\'S REWARD (+$todayReward COINS)',
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              letterSpacing: 0.8,
-                            ),
+                  const SizedBox(height: 10),
+                ],
+                RepaintBoundary(
+                  child: GestureDetector(
+                    onTap: controller.claimTodayReward,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: isBroken
+                              ? [
+                                  const Color(0xFFFF7043),
+                                  const Color(0xFFE65100),
+                                  const Color(0xFFBF360C),
+                                ]
+                              : [
+                                  const Color(0xFFFFEA79),
+                                  const Color(0xFFFF9800),
+                                  const Color(0xFFE65100),
+                                ],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: isBroken ? const Color(0xFFFF8A65) : const Color(0xFFFFF176),
+                          width: 1.5,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFFF9800).withValues(alpha: 0.5),
+                            blurRadius: 20,
+                            offset: const Offset(0, 6),
+                          ),
+                          const BoxShadow(
+                            color: Color(0xFFBF360C),
+                            offset: Offset(0, 4),
                           ),
                         ],
                       ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (isBroken)
+                                const Text('😢 ', style: TextStyle(fontSize: 20))
+                              else
+                                const Icon(
+                                  Icons.monetization_on_rounded,
+                                  color: Colors.white,
+                                  size: 26,
+                                ),
+                              const SizedBox(width: 8),
+                              Text(
+                                isBroken
+                                    ? 'RESTART STREAK (+$todayReward COINS)'
+                                    : 'CLAIM TODAY\'S REWARD (+$todayReward COINS)',
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                  )
+                      .animate(onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true))
+                      .scale(begin: const Offset(0.98, 0.98), end: const Offset(1.02, 1.02), duration: 900.ms),
                 ),
-              )
-                  .animate(onPlay: Get.testMode ? null : (c) => c.repeat(reverse: true))
-                  .scale(begin: const Offset(0.98, 0.98), end: const Offset(1.02, 1.02), duration: 900.ms),
+              ],
             )
           : Container(
               width: double.infinity,

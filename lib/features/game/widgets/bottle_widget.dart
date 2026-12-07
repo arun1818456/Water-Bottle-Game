@@ -14,6 +14,7 @@ class BottleWidget extends StatefulWidget {
   final bool isHintSource;
   final bool isHintTarget;
   final String skinType;
+  final String effectStyle;
   final double
   tiltAngle; // in radians, negative for tilt left, positive for tilt right
   final Offset tiltOffset; // translation offset during pour
@@ -61,6 +62,7 @@ class BottleWidget extends StatefulWidget {
     this.isHintSource = false,
     this.isHintTarget = false,
     this.skinType = 'glass',
+    this.effectStyle = 'classic',
     this.tiltAngle = 0.0,
     this.tiltOffset = Offset.zero,
     this.drainAmount = 0.0,
@@ -132,6 +134,7 @@ class _BottleWidgetState extends State<BottleWidget>
       _burstParticles = BottleSparklesHelper.generateBurstParticles(
         widget.bottle.topColor,
         bottleDesignSize,
+        effectStyle: widget.effectStyle,
       );
       _ambientSparkleController.repeat();
     } else if (widget.bottle.isNotEmpty || widget.bottle.isTallMulticolor) {
@@ -166,6 +169,7 @@ class _BottleWidgetState extends State<BottleWidget>
           BottleWidget.designWidthFor(widget.bottle),
           BottleWidget.designHeightFor(widget.bottle),
         ),
+        effectStyle: widget.effectStyle,
       );
       _sparkleBurstController.forward(from: 0.0);
       _capController.forward(from: 0.0);
@@ -284,6 +288,7 @@ class _BottleWidgetState extends State<BottleWidget>
                             child: CustomPaint(
                               painter: BottleCompletionPainter(
                                 skinType: widget.skinType,
+                                effectStyle: widget.effectStyle,
                                 capProgress: curvedCapVal,
                                 burstProgress: _sparkleBurstController.value,
                                 ambientPhase:

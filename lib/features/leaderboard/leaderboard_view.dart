@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/widgets/app_screen_background.dart';
 import '../../core/widgets/pressable_scale.dart';
 import '../../core/services/audio_service.dart';
@@ -10,6 +11,7 @@ import '../../core/services/firebase_service.dart';
 import '../../core/utils/number_formatter.dart';
 import '../../core/widgets/profile_auth_dialog.dart';
 import 'leaderboard_controller.dart';
+import 'widgets/leaderboard_style_dialog.dart';
 
 /// Luxury Glassmorphic Global Leaderboard Screen
 class LeaderboardView extends StatefulWidget {
@@ -332,65 +334,24 @@ class _LeaderboardViewState extends State<LeaderboardView> {
     );
   }
 
-  /// User Google Profile Photo with fallback and glowing circular border
+  /// User Google Profile Photo with fallback and glowing circular frame
   Widget _buildUserPhoto({
     required String photoUrl,
     String avatarEmoji = '',
+    String frameType = 'classic',
     required double radius,
     required Color borderColor,
     double borderWidth = 2.0,
     List<BoxShadow>? shadows,
   }) {
-    return Container(
-      width: radius * 2,
-      height: radius * 2,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: borderColor, width: borderWidth),
-        boxShadow: shadows,
-        color: const Color(0xFF082245),
-      ),
-      child: ClipOval(
-        child: photoUrl.isNotEmpty
-            ? Image.network(
-                photoUrl,
-                width: radius * 2,
-                height: radius * 2,
-                cacheWidth: (radius * 2 * 3).round(),
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Center(
-                  child: avatarEmoji.isNotEmpty
-                      ? Text(avatarEmoji, style: TextStyle(fontSize: radius * 1.05))
-                      : Icon(
-                          Icons.person_rounded,
-                          color: Colors.white,
-                          size: radius * 1.1,
-                        ),
-                ),
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return Center(
-                    child: SizedBox(
-                      width: radius * 0.8,
-                      height: radius * 0.8,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(borderColor),
-                      ),
-                    ),
-                  );
-                },
-              )
-            : Center(
-                child: avatarEmoji.isNotEmpty
-                    ? Text(avatarEmoji, style: TextStyle(fontSize: radius * 1.05))
-                    : Icon(
-                        Icons.person_rounded,
-                        color: Colors.white70,
-                        size: radius * 1.1,
-                      ),
-              ),
-      ),
+    return LeaderboardAvatarWidget(
+      photoUrl: photoUrl,
+      avatarEmoji: avatarEmoji,
+      radius: radius,
+      frameType: frameType,
+      fallbackBorderColor: borderColor,
+      fallbackBorderWidth: borderWidth,
+      fallbackShadows: shadows,
     );
   }
 
@@ -469,36 +430,75 @@ class _LeaderboardViewState extends State<LeaderboardView> {
             ),
           ),
 
-          // Profile & Login Action Button
-          PressableScale(
-            onTap: () {
-              AudioService.to.playButtonClick();
-              Get.dialog(const ProfileAuthDialog()).then((_) {
-                if (mounted) {
-                  controller.refreshLeaderboard();
-                }
-              });
-            },
-            child: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF00E5FF), Color(0xFF0072FF)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF80D8FF), width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
-                    blurRadius: 10,
+          // Frames & Badges + Profile Action Buttons
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Tooltip(
+                message: 'Customize Frame & Badge',
+                child: PressableScale(
+                  onTap: () {
+                    AudioService.to.playButtonClick();
+                    Get.dialog(const LeaderboardStyleDialog());
+                  },
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFFFD54F), Color(0xFFFF9100)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFFFF59D), width: 1.4),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFFFB300).withValues(alpha: 0.35),
+                          blurRadius: 10,
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: Color(0xFF331B00),
+                      size: 19,
+                    ),
                   ),
-                ],
+                ),
               ),
-              child: const Icon(Icons.person_rounded, color: Colors.white, size: 22),
-            ),
+              const SizedBox(width: 6),
+              PressableScale(
+                onTap: () {
+                  AudioService.to.playButtonClick();
+                  Get.dialog(const ProfileAuthDialog()).then((_) {
+                    if (mounted) {
+                      controller.refreshLeaderboard();
+                    }
+                  });
+                },
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF00E5FF), Color(0xFF0072FF)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFF80D8FF), width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                        blurRadius: 10,
+                      ),
+                    ],
+                  ),
+                  child: const Icon(Icons.person_rounded, color: Colors.white, size: 20),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -680,7 +680,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
 
                   const SizedBox(height: 2),
 
-                  // Google Profile Picture with Glow & Flag Pill
+                  // Google Profile Picture with Frame Glow & Flag Pill
                   Stack(
                     alignment: Alignment.bottomRight,
                     clipBehavior: Clip.none,
@@ -688,6 +688,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                       _buildUserPhoto(
                         photoUrl: user.photoUrl,
                         avatarEmoji: user.avatarEmoji,
+                        frameType: user.frameType,
                         radius: isGold ? 24 : 20,
                         borderColor: accentColor,
                         borderWidth: isGold ? 2.5 : 1.8,
@@ -719,18 +720,34 @@ class _LeaderboardViewState extends State<LeaderboardView> {
 
                   const SizedBox(height: 4),
 
-                  // Player Name
-                  Text(
-                    _displayName(user),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: isGold ? 12 : 11,
-                      fontWeight: FontWeight.w900,
-                      color: user.isCurrentUser ? const Color(0xFF00E5FF) : Colors.white,
-                      letterSpacing: 0.3,
-                    ),
+                  // Player Name & Badge
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _displayName(user),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: isGold ? 12 : 11,
+                            fontWeight: FontWeight.w900,
+                            color: user.badgeType == LeaderboardBadgeType.grandChamp.name
+                                ? const Color(0xFFFFE082)
+                                : (user.isCurrentUser ? const Color(0xFF00E5FF) : Colors.white),
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ),
+                      if (user.badgeType != LeaderboardBadgeType.none.name) ...[
+                        const SizedBox(width: 3),
+                        LeaderboardBadgeChip(
+                          badgeType: user.badgeType,
+                          fontSize: isGold ? 10 : 9,
+                        ),
+                      ],
+                    ],
                   ),
 
                   const SizedBox(height: 3),
@@ -945,13 +962,14 @@ class _LeaderboardViewState extends State<LeaderboardView> {
 
           const SizedBox(width: 8),
 
-          // Google Profile Picture & Flag Badge
+          // Google Profile Picture & Frame & Flag Badge
           Stack(
             clipBehavior: Clip.none,
             children: [
               _buildUserPhoto(
                 photoUrl: user.photoUrl,
                 avatarEmoji: user.avatarEmoji,
+                frameType: user.frameType,
                 radius: 17,
                 borderColor: isMe
                     ? (hasClimbed ? const Color(0xFF00E676) : const Color(0xFF00E5FF))
@@ -1003,13 +1021,24 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
-                          color: isMe
-                              ? (hasClimbed ? const Color(0xFF00E676) : const Color(0xFF00E5FF))
-                              : Colors.white,
+                          color: user.badgeType == LeaderboardBadgeType.grandChamp.name
+                              ? const Color(0xFFFFE082)
+                              : (isMe
+                                  ? (hasClimbed
+                                      ? const Color(0xFF00E676)
+                                      : const Color(0xFF00E5FF))
+                                  : Colors.white),
                           letterSpacing: 0.3,
                         ),
                       ),
                     ),
+                    if (user.badgeType != LeaderboardBadgeType.none.name) ...[
+                      const SizedBox(width: 4),
+                      LeaderboardBadgeChip(
+                        badgeType: user.badgeType,
+                        fontSize: 10,
+                      ),
+                    ],
                     if (isMe) ...[
                       const SizedBox(width: 4),
                       Flexible(
@@ -1194,6 +1223,8 @@ class _LeaderboardViewState extends State<LeaderboardView> {
       final gap = controller.starsToNextRank.value;
       final myName = controller.storage.getOrCreateUserName();
       final myPhotoUrl = controller.storage.userPhotoUrl.value;
+      final myFrame = controller.storage.equippedLeaderboardFrame.value;
+      final myBadge = controller.storage.equippedLeaderboardBadge.value;
 
       return Container(
         margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
@@ -1274,39 +1305,45 @@ class _LeaderboardViewState extends State<LeaderboardView> {
 
             const SizedBox(width: 8),
 
-            // User Google Profile Picture with Flag
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                _buildUserPhoto(
-                  photoUrl: myPhotoUrl,
-                  radius: 16,
-                  borderColor: const Color(0xFF00E5FF),
-                  borderWidth: 2,
-                  shadows: [
-                    BoxShadow(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.5),
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-                Positioned(
-                  bottom: -2,
-                  right: -2,
-                  child: Container(
-                    padding: const EdgeInsets.all(1),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF061426),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFF00E5FF), width: 0.8),
-                    ),
-                    child: Text(
-                      controller.storage.userCountryFlag.value,
-                      style: const TextStyle(fontSize: 8),
+            // User Google Profile Picture with Frame & Flag (Tap to customize)
+            GestureDetector(
+              onTap: () {
+                AudioService.to.playButtonClick();
+                Get.dialog(const LeaderboardStyleDialog());
+              },
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  _buildUserPhoto(
+                    photoUrl: myPhotoUrl,
+                    frameType: myFrame,
+                    radius: 16,
+                    borderColor: const Color(0xFF00E5FF),
+                    borderWidth: 2,
+                    shadows: [
+                      BoxShadow(
+                        color: const Color(0xFF00E5FF).withValues(alpha: 0.5),
+                        blurRadius: 8,
+                      ),
+                    ],
+                  ),
+                  Positioned(
+                    bottom: -2,
+                    right: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(1),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF061426),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        controller.storage.userCountryFlag.value,
+                        style: const TextStyle(fontSize: 8),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
 
             const SizedBox(width: 8),
@@ -1324,13 +1361,22 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                           myName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w900,
-                            color: Colors.white,
+                            color: myBadge == LeaderboardBadgeType.grandChamp.name
+                                ? const Color(0xFFFFE082)
+                                : Colors.white,
                           ),
                         ),
                       ),
+                      if (myBadge != LeaderboardBadgeType.none.name) ...[
+                        const SizedBox(width: 4),
+                        LeaderboardBadgeChip(
+                          badgeType: myBadge,
+                          fontSize: 10,
+                        ),
+                      ],
                       const SizedBox(width: 4),
                       Flexible(
                         flex: 0,

@@ -231,6 +231,16 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
         'equippedBottleSkin': storage.equippedBottleSkin.value,
         'unlockedBackgrounds': storage.unlockedBackgrounds.toList(),
         'equippedBackground': storage.equippedBackground.value,
+        'unlockedEffectStyles': storage.unlockedEffectStyles.toList(),
+        'equippedEffectStyle': storage.equippedEffectStyle.value,
+        'hintPackCount': storage.hintPackCount.value,
+        'extraBottlePackCount': storage.extraBottlePackCount.value,
+        'revealPackCount': storage.revealPackCount.value,
+        'streakFreezeCount': storage.streakFreezeCount.value,
+        'unlockedLeaderboardFrames': storage.unlockedLeaderboardFrames.toList(),
+        'equippedLeaderboardFrame': storage.equippedLeaderboardFrame.value,
+        'unlockedLeaderboardBadges': storage.unlockedLeaderboardBadges.toList(),
+        'equippedLeaderboardBadge': storage.equippedLeaderboardBadge.value,
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
@@ -413,6 +423,8 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
         final flag = data['countryFlag'] as String? ?? '🇮🇳';
         final stars = data['totalStars'] as int? ?? 0;
         final level = data['unlockedLevel'] as int? ?? 1;
+        final frameType = data['equippedLeaderboardFrame'] as String? ?? 'classic';
+        final badgeType = data['equippedLeaderboardBadge'] as String? ?? 'none';
 
         final isCurrent = currentUserId != null && uId == currentUserId;
 
@@ -425,6 +437,8 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
           stars: stars,
           level: level,
           isCurrentUser: isCurrent,
+          frameType: frameType,
+          badgeType: badgeType,
         ));
       }
 
@@ -451,6 +465,8 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
             stars: myStars,
             level: myLevel,
             isCurrentUser: true,
+            frameType: storage.equippedLeaderboardFrame.value,
+            badgeType: storage.equippedLeaderboardBadge.value,
           ),
         );
 
@@ -466,6 +482,8 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
             stars: u.stars,
             level: u.level,
             isCurrentUser: u.isCurrentUser,
+            frameType: u.frameType,
+            badgeType: u.badgeType,
           );
         }
       }

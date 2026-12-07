@@ -25,6 +25,13 @@ class AppConstants {
   // Ad triggers
   static const int interstitialLevelInterval = 2; // Every 2 completed levels
 
+  // In-Game Power-Up & Streak Coin Costs
+  static const int extraBottleCoinCost = 150;
+  static const int hintCoinCost = 50;
+  static const int revealHiddenLayersCoinCost = 100;
+  static const int skipLevelCoinCost = 400;
+  static const int streakRepairCoinCost = 150;
+
   // Star scoring rules:
   // 3 stars = 0 undos used
   // 2 stars = <= 2 undos or 1 hint used
@@ -37,7 +44,11 @@ enum BottleSkinType {
   neon('Neon Bottle', 200, 'Luminescent glowing border with cyberpunk vibe'),
   crystal('Crystal Bottle', 350, 'Faceted geometric cuts reflecting brilliant light'),
   gold('Gold Bottle', 500, 'Luxurious 24K gilded rim and golden luster'),
-  dark('Dark Bottle', 750, 'Smoked obsidian glass with mystic dark aura');
+  dark('Dark Bottle', 750, 'Smoked obsidian glass with mystic dark aura'),
+  diamond('Diamond Bottle', 1200, 'Radiant diamond prism facets with icy sapphire brilliance'),
+  galaxy('Galaxy Bottle', 2200, 'Deep cosmic nebula glass speckled with twinkling starlight'),
+  lava('Lava Bottle', 3500, 'Obsidian magma core pulsing with fiery ember rim'),
+  cyber('Cyber Core', 5000, 'Ultimate holographic matrix glass with dual-neon circuitry');
 
   final String title;
   final int price;
@@ -51,11 +62,118 @@ enum BackgroundThemeType {
   ocean('Ocean Deep', 0, 'Deep azure abyss with calming gradients'),
   sunset('Sunset Horizon', 200, 'Warm tropical purple and coral sunset'),
   space('Space Nebula', 350, 'Cosmic deep indigo with twinkling star dust'),
-  forest('Mystic Forest', 500, 'Lush emerald and teal woodland midnight');
+  forest('Mystic Forest', 500, 'Lush emerald and teal woodland midnight'),
+  aurora('Aurora Borealis', 1200, 'Shimmering emerald and violet polar night sky'),
+  cyberpunk('Cyber City', 2200, 'Electric magenta and neon cyan hyper-grid horizon'),
+  volcanic('Volcanic Core', 3500, 'Smoldering basalt cavern with molten ember glow'),
+  celestial('Celestial Gold', 5000, 'Mythic starlight sanctuary forged in astral gold');
 
   final String title;
   final int price;
   final String description;
 
   const BackgroundThemeType(this.title, this.price, this.description);
+}
+
+/// Pour Trail & Bottle Completion Effects available in Shop
+enum EffectStyleType {
+  classic('Classic Splash', 0, 'Standard liquid stream & golden completion sparkles'),
+  prism('Prism Rainbow', 600, 'Iridescent rainbow pour trail & prismatic completion burst'),
+  golden('Royal Crown', 1200, 'Golden stardust pour aura, crown-gem seal & starburst'),
+  plasma('Neon Plasma', 2000, 'Electric cyan-violet plasma stream & hyper shockwave'),
+  confetti('Celestial Confetti', 3500, 'Festival ribbon pour trail & grand multi-color confetti');
+
+  final String title;
+  final int price;
+  final String description;
+
+  const EffectStyleType(this.title, this.price, this.description);
+}
+
+enum BoosterCategory {
+  hint,
+  extraBottle,
+  revealHidden,
+  bundle,
+}
+
+/// Booster Packs sold in Shop Boosters tab (usable anytime, even offline)
+enum BoosterPackType {
+  hintsPack(
+    '5 Hints Pack',
+    200,
+    5,
+    BoosterCategory.hint,
+    'Save 50 Coins! 5 solver hints ready anytime — even offline.',
+  ),
+  extraBottlesPack(
+    '3 Extra Bottles Pack',
+    350,
+    3,
+    BoosterCategory.extraBottle,
+    'Save 100 Coins! 3 extra empty bottles usable without watching ads.',
+  ),
+  revealsPack(
+    '3 Reveal ? Pack',
+    240,
+    3,
+    BoosterCategory.revealHidden,
+    'Save 60 Coins! Reveal all hidden mystery layers 3 times.',
+  ),
+  megaBundle(
+    'Mega Booster Bundle',
+    650,
+    1,
+    BoosterCategory.bundle,
+    'Best Value (Save 140)! +5 Hints, +3 Extra Bottles & +3 Reveals.',
+  );
+
+  final String title;
+  final int price;
+  final int quantity;
+  final BoosterCategory category;
+  final String description;
+
+  const BoosterPackType(
+    this.title,
+    this.price,
+    this.quantity,
+    this.category,
+    this.description,
+  );
+}
+
+/// Leaderboard Profile Avatar Frames unlocked with Coins
+enum LeaderboardFrameType {
+  classic('Default Frame', 0, 'Standard leaderboard avatar ring'),
+  cyan('Neon Pulse', 300, 'Electric cyan halo around your leaderboard avatar'),
+  gold('Royal Gold', 650, 'Luxurious 24K golden champion avatar ring'),
+  ember('Crimson Flame', 1100, 'Blazing ember aura frame for fierce competitors'),
+  diamond('Celestial Prism', 2000, 'Mythic astral diamond frame with prism glow');
+
+  final String title;
+  final int price;
+  final String description;
+
+  const LeaderboardFrameType(this.title, this.price, this.description);
+}
+
+/// Leaderboard Profile Badges & Nameplate Flairs unlocked with Coins
+enum LeaderboardBadgeType {
+  none('No Badge', 0, '', 'Classic nameplate without badge'),
+  starAce('Star Ace', 350, '⭐', 'Golden Star Ace badge beside your name'),
+  aquaMaster('Aqua Master', 700, '💧', 'Master Alchemist crystal crest beside your name'),
+  grandChamp('Grand Champion', 1500, '👑', 'Royal Crown badge & golden nameplate flair');
+
+  final String title;
+  final int price;
+  final String iconEmoji;
+  final String description;
+
+  const LeaderboardBadgeType(
+    this.title,
+    this.price,
+    this.iconEmoji,
+    this.description,
+  );
 }

@@ -122,14 +122,43 @@ class BottlePainter extends CustomPainter {
 
   void _drawInteriorBackground(Canvas canvas, Size size) {
     final bgPaint = Paint();
-    if (skinType == 'dark') {
-      bgPaint.color = const Color(0x33000000);
-    } else if (skinType == 'crystal') {
-      bgPaint.color = const Color(0x1A00FFFF);
-    } else if (skinType == 'gold') {
-      bgPaint.color = const Color(0x1AFFD700);
-    } else {
-      bgPaint.color = const Color(0x14FFFFFF);
+    switch (skinType) {
+      case 'dark':
+        bgPaint.color = const Color(0x33000000);
+        break;
+      case 'crystal':
+        bgPaint.color = const Color(0x1A00FFFF);
+        break;
+      case 'gold':
+        bgPaint.color = const Color(0x1AFFD700);
+        break;
+      case 'diamond':
+        bgPaint.color = const Color(0x26B2FEFA);
+        break;
+      case 'galaxy':
+        bgPaint.shader = const LinearGradient(
+          colors: [Color(0x381A0B3B), Color(0x284A148C), Color(0x380D0620)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+        break;
+      case 'lava':
+        bgPaint.shader = const LinearGradient(
+          colors: [Color(0x22260804), Color(0x30BF360C), Color(0x40FF6D00)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+        break;
+      case 'cyber':
+        bgPaint.shader = const LinearGradient(
+          colors: [Color(0x28003344), Color(0x22220044), Color(0x28002B36)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+        break;
+      default:
+        bgPaint.color = const Color(0x14FFFFFF);
+        break;
     }
     canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), bgPaint);
   }
@@ -697,6 +726,96 @@ class BottlePainter extends CustomPainter {
         ..color = const Color(0x66FFD700)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
       canvas.drawCircle(Offset(size.width * 0.3, size.height * 0.3), 8, glintPaint);
+    } else if (skinType == 'diamond') {
+      // Multi-cut diamond prism lattice
+      final facetPaint = Paint()
+        ..color = const Color(0x88E0FFFF)
+        ..strokeWidth = 1.0
+        ..style = PaintingStyle.stroke;
+      canvas.drawLine(
+        Offset(size.width * 0.5, size.height * 0.14),
+        Offset(0, size.height * 0.52),
+        facetPaint,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.5, size.height * 0.14),
+        Offset(size.width, size.height * 0.52),
+        facetPaint,
+      );
+      canvas.drawLine(
+        Offset(0, size.height * 0.52),
+        Offset(size.width * 0.5, size.height * 0.92),
+        facetPaint,
+      );
+      canvas.drawLine(
+        Offset(size.width, size.height * 0.52),
+        Offset(size.width * 0.5, size.height * 0.92),
+        facetPaint,
+      );
+      _drawStarGlint(
+        canvas,
+        Offset(size.width * 0.72, size.height * 0.28),
+        5.5,
+        const Color(0xDDF0FFFF),
+      );
+    } else if (skinType == 'galaxy') {
+      // Nebula glow + twinkling starlight specks
+      final nebulaPaint = Paint()
+        ..color = const Color(0x44BA68C8)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+      canvas.drawCircle(Offset(size.width * 0.55, size.height * 0.45), 14, nebulaPaint);
+
+      final starPositions = [
+        Offset(size.width * 0.25, size.height * 0.25),
+        Offset(size.width * 0.72, size.height * 0.38),
+        Offset(size.width * 0.34, size.height * 0.62),
+        Offset(size.width * 0.68, size.height * 0.78),
+      ];
+      for (var i = 0; i < starPositions.length; i++) {
+        final twinkle = 2.2 + ((sin(wavePhase + i) + 1) * 1.1);
+        _drawStarGlint(canvas, starPositions[i], twinkle, const Color(0xDDFFF59D));
+      }
+    } else if (skinType == 'lava') {
+      // Glowing magma embers near lower chamber
+      final emberGlow = Paint()
+        ..color = const Color(0x66FF6D00)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+      canvas.drawCircle(Offset(size.width * 0.5, size.height * 0.86), 14, emberGlow);
+
+      final sparkPaint = Paint()..color = const Color(0xDDFFCC80);
+      for (var i = 0; i < 4; i++) {
+        final yShift = ((wavePhase * 4 + i * 16) % 40);
+        canvas.drawCircle(
+          Offset(size.width * (0.24 + i * 0.16), size.height - 12 - yShift),
+          1.4,
+          sparkPaint,
+        );
+      }
+    } else if (skinType == 'cyber') {
+      // Dual-neon holographic circuit traces
+      final tracePaint = Paint()
+        ..color = const Color(0x6600FFCC)
+        ..strokeWidth = 1.1
+        ..style = PaintingStyle.stroke;
+      final magentaTrace = Paint()
+        ..color = const Color(0x55FF4081)
+        ..strokeWidth = 1.0
+        ..style = PaintingStyle.stroke;
+      canvas.drawLine(
+        Offset(size.width * 0.18, size.height * 0.24),
+        Offset(size.width * 0.18, size.height * 0.78),
+        tracePaint,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.18, size.height * 0.45),
+        Offset(size.width * 0.38, size.height * 0.45),
+        tracePaint,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.82, size.height * 0.32),
+        Offset(size.width * 0.82, size.height * 0.85),
+        magentaTrace,
+      );
     }
   }
 
@@ -752,6 +871,22 @@ class BottlePainter extends CustomPainter {
         borderColor = const Color(0xFF455A64);
         borderWidth = 2.5;
         break;
+      case 'diamond':
+        borderColor = const Color(0xFFB2FEFA);
+        borderWidth = 2.9;
+        break;
+      case 'galaxy':
+        borderColor = const Color(0xFFCE93D8);
+        borderWidth = 2.8;
+        break;
+      case 'lava':
+        borderColor = const Color(0xFFFF7043);
+        borderWidth = 2.9;
+        break;
+      case 'cyber':
+        borderColor = const Color(0xFF00FFCC);
+        borderWidth = 3.0;
+        break;
       case 'glass':
       default:
         borderColor = Colors.white.withAlpha(180);
@@ -774,10 +909,33 @@ class BottlePainter extends CustomPainter {
       const Radius.circular(4),
     );
 
+    final Color lipColor;
+    switch (skinType) {
+      case 'gold':
+        lipColor = const Color(0xFFFFD700);
+        break;
+      case 'neon':
+        lipColor = AppColors.primaryCyan;
+        break;
+      case 'diamond':
+        lipColor = const Color(0xFFE0FFFF);
+        break;
+      case 'galaxy':
+        lipColor = const Color(0xFFE040FB);
+        break;
+      case 'lava':
+        lipColor = const Color(0xFFFFAB40);
+        break;
+      case 'cyber':
+        lipColor = const Color(0xFF00FFCC);
+        break;
+      default:
+        lipColor = Colors.white.withAlpha(120);
+        break;
+    }
+
     final lipFillPaint = Paint()
-      ..color = (skinType == 'gold')
-          ? const Color(0xFFFFD700)
-          : (skinType == 'neon' ? AppColors.primaryCyan : Colors.white.withAlpha(120))
+      ..color = lipColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0;
 

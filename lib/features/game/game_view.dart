@@ -156,10 +156,15 @@ class _GameViewState extends State<GameView> {
       body: Obx(() {
         final currentSkin = storage.equippedBottleSkin.value;
         final currentBg = storage.equippedBackground.value;
+        final currentEffect = storage.equippedEffectStyle.value;
         final difficultyText = controller.difficulty.value;
         final moveHistoryCount = controller.moveHistory.length;
         final extraBottleDisabled = controller.extraBottleDisabled;
         final hintCount = controller.hintUsedCount.value;
+        final hasHiddenLayers = controller.hasHiddenLayers;
+        final hintPackCount = storage.hintPackCount.value;
+        final bottlePackCount = storage.extraBottlePackCount.value;
+        final revealPackCount = storage.revealPackCount.value;
 
         return Container(
           decoration: _buildBackgroundDecoration(currentBg),
@@ -185,6 +190,10 @@ class _GameViewState extends State<GameView> {
                       moveHistoryCount: moveHistoryCount,
                       extraBottleDisabled: extraBottleDisabled,
                       hintCount: hintCount,
+                      hasHiddenLayers: hasHiddenLayers,
+                      hintPackCount: hintPackCount,
+                      bottlePackCount: bottlePackCount,
+                      revealPackCount: revealPackCount,
                     ),
 
                     const SizedBox(height: 4),
@@ -319,7 +328,10 @@ class _GameViewState extends State<GameView> {
                                               padding: const EdgeInsets.symmetric(
                                                   horizontal: 16, vertical: 20),
                                               child: _buildBottlesGrid(
-                                                  controller, currentSkin),
+                                                controller,
+                                                currentSkin,
+                                                currentEffect,
+                                              ),
                                             ),
                                           ],
                                         ),
@@ -345,6 +357,7 @@ class _GameViewState extends State<GameView> {
                       endPoint: controller.streamEnd.value,
                       colorId: controller.streamColor.value,
                       streamProgress: controller.streamProgress.value,
+                      effectStyle: currentEffect,
                     )),
 
                 // Active Pouring Bottle Overlay (isolated Obx, ALWAYS ON TOP OF ALL BOTTLES)
@@ -353,7 +366,11 @@ class _GameViewState extends State<GameView> {
                       controller.pouringSourceIndex.value < 0) {
                     return const SizedBox.shrink();
                   }
-                  return _buildPouringBottleOverlay(controller, currentSkin);
+                  return _buildPouringBottleOverlay(
+                    controller,
+                    currentSkin,
+                    currentEffect,
+                  );
                 }),
 
                 // Victory Confetti Layer
@@ -394,6 +411,18 @@ class _GameViewState extends State<GameView> {
         break;
       case 'forest':
         glowColor = const Color(0xFF00E676);
+        break;
+      case 'aurora':
+        glowColor = const Color(0xFF64FFDA);
+        break;
+      case 'cyberpunk':
+        glowColor = const Color(0xFFFF4081);
+        break;
+      case 'volcanic':
+        glowColor = const Color(0xFFFF6D00);
+        break;
+      case 'celestial':
+        glowColor = const Color(0xFFFFD740);
         break;
       case 'ocean':
       default:
@@ -459,6 +488,18 @@ class _GameViewState extends State<GameView> {
         break;
       case 'forest':
         rimColor = const Color(0xFF4DB6AC);
+        break;
+      case 'aurora':
+        rimColor = const Color(0xFF64FFDA);
+        break;
+      case 'cyberpunk':
+        rimColor = const Color(0xFFFF4081);
+        break;
+      case 'volcanic':
+        rimColor = const Color(0xFFFF6D00);
+        break;
+      case 'celestial':
+        rimColor = const Color(0xFFFFD740);
         break;
       case 'ocean':
       default:
@@ -536,6 +577,62 @@ class _GameViewState extends State<GameView> {
             end: Alignment.bottomCenter,
           ),
         );
+      case 'aurora':
+        return const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Color(0xFF041022),
+              Color(0xFF083D3B),
+              Color(0xFF24164A),
+              Color(0xFF030B14),
+            ],
+            stops: [0.0, 0.35, 0.75, 1.0],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        );
+      case 'cyberpunk':
+        return const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Color(0xFF0D0420),
+              Color(0xFF2E0738),
+              Color(0xFF062E47),
+              Color(0xFF05020E),
+            ],
+            stops: [0.0, 0.35, 0.75, 1.0],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        );
+      case 'volcanic':
+        return const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Color(0xFF160503),
+              Color(0xFF330C06),
+              Color(0xFF4D1605),
+              Color(0xFF0F0302),
+            ],
+            stops: [0.0, 0.35, 0.75, 1.0],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        );
+      case 'celestial':
+        return const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Color(0xFF09081B),
+              Color(0xFF1D173D),
+              Color(0xFF3B2810),
+              Color(0xFF070512),
+            ],
+            stops: [0.0, 0.35, 0.75, 1.0],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        );
       case 'ocean':
       default:
         return const BoxDecoration(
@@ -561,7 +658,14 @@ class _GameViewState extends State<GameView> {
     required int moveHistoryCount,
     required bool extraBottleDisabled,
     required int hintCount,
+    required bool hasHiddenLayers,
+    required int hintPackCount,
+    required int bottlePackCount,
+    required int revealPackCount,
   }) {
+    final btnSize = hasHiddenLayers ? 36.0 : 40.0;
+    final btnIconSize = hasHiddenLayers ? 18.0 : 20.0;
+
     return Padding(
       padding: const EdgeInsets.only(left: 10, right: 10, top: 16, bottom: 6),
       child: Row(
@@ -569,11 +673,13 @@ class _GameViewState extends State<GameView> {
         children: [
           // Pause Menu Button (Left side)
           if (widget.isTutorial)
-            const SizedBox(width: 40)
+            SizedBox(width: btnSize)
           else
             _buildCircularIconButton(
               icon: Icons.pause_rounded,
               iconColor: Colors.white,
+              size: btnSize,
+              iconSize: btnIconSize,
               onTap: () {
                 AudioService.to.playButtonClick();
                 HapticFeedbackHelper.selectionClick();
@@ -581,7 +687,7 @@ class _GameViewState extends State<GameView> {
               },
             ),
 
-          // Action Circular Buttons (+ Bottle, Restart, Undo, Hint)
+          // Action Circular Buttons (+ Bottle, Restart, Undo, Hint, [Reveal ?])
           if (!widget.isTutorial)
             Flexible(
               child: Padding(
@@ -589,17 +695,25 @@ class _GameViewState extends State<GameView> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    // Extra Bottle (+ Bottle)
+                    // Extra Bottle (+ Bottle: Pack, Coins or Ad)
                     _buildCircularIconButton(
                       icon: Icons.add_circle_outline_rounded,
                       iconColor: const Color(0xFF00E5FF),
-                      badge: extraBottleDisabled ? null : 'Ad',
-                      badgeColor: const Color(0xFF00E5FF),
+                      badge: extraBottleDisabled
+                          ? null
+                          : (bottlePackCount > 0
+                              ? 'x$bottlePackCount'
+                              : '${AppConstants.extraBottleCoinCost}/Ad'),
+                      badgeColor: bottlePackCount > 0
+                          ? const Color(0xFFCE93D8)
+                          : const Color(0xFF00E5FF),
                       disabled: extraBottleDisabled,
+                      size: btnSize,
+                      iconSize: btnIconSize,
                       onTap: () {
                         AudioService.to.playButtonClick();
                         HapticFeedbackHelper.selectionClick();
-                        controller.addExtraEmptyBottleWithAd();
+                        controller.requestExtraEmptyBottle();
                       },
                     ),
 
@@ -607,6 +721,8 @@ class _GameViewState extends State<GameView> {
                     _buildCircularIconButton(
                       icon: Icons.refresh_rounded,
                       iconColor: const Color(0xFFFFB300),
+                      size: btnSize,
+                      iconSize: btnIconSize,
                       onTap: () {
                         AudioService.to.playButtonClick();
                         HapticFeedbackHelper.selectionClick();
@@ -621,6 +737,8 @@ class _GameViewState extends State<GameView> {
                       badge: moveHistoryCount > 0 ? '$moveHistoryCount' : null,
                       badgeColor: const Color(0xFF7C4DFF),
                       disabled: moveHistoryCount == 0,
+                      size: btnSize,
+                      iconSize: btnIconSize,
                       onTap: () {
                         AudioService.to.playButtonClick();
                         HapticFeedbackHelper.selectionClick();
@@ -628,18 +746,48 @@ class _GameViewState extends State<GameView> {
                       },
                     ),
 
-                    // Hint
+                    // Hint (2 Free, then Pack, Coins or Ad)
                     _buildCircularIconButton(
                       icon: Icons.lightbulb_outline_rounded,
                       iconColor: const Color(0xFF00E676),
-                      badge: hintCount < AppConstants.freeHintsPerLevel ? 'Free' : 'Ad',
-                      badgeColor: hintCount < AppConstants.freeHintsPerLevel ? const Color(0xFF00E676) : const Color(0xFFFFB300),
+                      badge: hintCount < AppConstants.freeHintsPerLevel
+                          ? 'Free'
+                          : (hintPackCount > 0
+                              ? 'x$hintPackCount'
+                              : '${AppConstants.hintCoinCost}/Ad'),
+                      badgeColor: hintCount < AppConstants.freeHintsPerLevel
+                          ? const Color(0xFF00E676)
+                          : (hintPackCount > 0
+                              ? const Color(0xFFCE93D8)
+                              : const Color(0xFFFFB300)),
+                      size: btnSize,
+                      iconSize: btnIconSize,
                       onTap: () {
                         AudioService.to.playButtonClick();
                         HapticFeedbackHelper.selectionClick();
                         controller.requestHint();
                       },
                     ),
+
+                    // Reveal Hidden ? Layers Booster (shown only on levels with ? layers)
+                    if (hasHiddenLayers)
+                      _buildCircularIconButton(
+                        icon: Icons.auto_awesome_rounded,
+                        iconColor: const Color(0xFFFFD54F),
+                        badge: revealPackCount > 0
+                            ? 'x$revealPackCount'
+                            : '${AppConstants.revealHiddenLayersCoinCost}',
+                        badgeColor: revealPackCount > 0
+                            ? const Color(0xFFCE93D8)
+                            : const Color(0xFFFFD54F),
+                        size: btnSize,
+                        iconSize: btnIconSize,
+                        onTap: () {
+                          AudioService.to.playButtonClick();
+                          HapticFeedbackHelper.selectionClick();
+                          controller.requestRevealHiddenLayers();
+                        },
+                      ),
                   ],
                 ),
               ),
@@ -647,7 +795,7 @@ class _GameViewState extends State<GameView> {
 
           // Right side: Eyes Toggle Button
           if (widget.isTutorial)
-            const SizedBox(width: 40)
+            SizedBox(width: btnSize)
           else
             _buildCircularIconButton(
               icon: controller.isColorblindMode.value
@@ -657,6 +805,8 @@ class _GameViewState extends State<GameView> {
                   ? const Color(0xFF00E5FF)
                   : Colors.white70,
               isActive: controller.isColorblindMode.value,
+              size: btnSize,
+              iconSize: btnIconSize,
               onTap: () {
                 AudioService.to.playButtonClick();
                 HapticFeedbackHelper.selectionClick();
@@ -817,7 +967,11 @@ class _GameViewState extends State<GameView> {
   }
 
   /// Responsive Bottle Grid based on custom counts
-  Widget _buildBottlesGrid(GameController controller, String skinType) {
+  Widget _buildBottlesGrid(
+    GameController controller,
+    String skinType,
+    String effectStyle,
+  ) {
     final bottleCount = controller.bottles.length;
 
     if (widget.isTutorial) {
@@ -826,7 +980,7 @@ class _GameViewState extends State<GameView> {
         spacing: 48,
         children: List.generate(
           bottleCount,
-          (index) => _buildBottleItem(controller, index, skinType),
+          (index) => _buildBottleItem(controller, index, skinType, effectStyle),
         ),
       );
     }
@@ -855,7 +1009,7 @@ class _GameViewState extends State<GameView> {
           runSpacing: 20,
           children: List.generate(size, (idx) {
             final bottleIndex = normalIndices[cursor + idx];
-            return _buildBottleItem(controller, bottleIndex, skinType);
+            return _buildBottleItem(controller, bottleIndex, skinType, effectStyle);
           }),
         ),
       );
@@ -886,13 +1040,18 @@ class _GameViewState extends State<GameView> {
         leftGrid,
         const SizedBox(width: 24),
         for (final tallIdx in tallIndices)
-          _buildBottleItem(controller, tallIdx, skinType),
+          _buildBottleItem(controller, tallIdx, skinType, effectStyle),
       ],
     );
   }
 
   /// Bottle Item with isolated Obx so only active bottles rebuild during pour
-  Widget _buildBottleItem(GameController controller, int index, String skinType) {
+  Widget _buildBottleItem(
+    GameController controller,
+    int index,
+    String skinType,
+    String effectStyle,
+  ) {
     return Obx(() {
       if (index >= controller.bottles.length) {
         return const SizedBox.shrink();
@@ -923,6 +1082,7 @@ class _GameViewState extends State<GameView> {
             index: index,
             isSelected: false,
             skinType: skinType,
+            effectStyle: effectStyle,
             isColorblindMode: isColorblind,
             suppressCompletionCap: suppressCap,
             onTap: () {},
@@ -943,6 +1103,7 @@ class _GameViewState extends State<GameView> {
         isHintSource: isHintSource,
         isHintTarget: isHintTarget,
         skinType: skinType,
+        effectStyle: effectStyle,
         fillAmount: fillAmount,
         fillColor: fillColor,
         isColorblindMode: isColorblind,
@@ -957,7 +1118,11 @@ class _GameViewState extends State<GameView> {
 
   /// Renders the pouring bottle in a top-level Stack overlay to guarantee
   /// it is always drawn in front of the target bottle and all other grid bottles.
-  Widget _buildPouringBottleOverlay(GameController controller, String skinType) {
+  Widget _buildPouringBottleOverlay(
+    GameController controller,
+    String skinType,
+    String effectStyle,
+  ) {
     final fromIdx = controller.pouringSourceIndex.value;
     if (fromIdx < 0 || fromIdx >= controller.bottles.length) {
       return const SizedBox.shrink();
@@ -1007,6 +1172,7 @@ class _GameViewState extends State<GameView> {
             index: fromIdx,
             isSelected: false,
             skinType: skinType,
+            effectStyle: effectStyle,
             tiltAngle: controller.pourTiltAngle.value,
             tiltOffset: adjustedTiltOffset,
             drainAmount: drainAmount,
