@@ -7,6 +7,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/audio_service.dart';
 import '../../core/services/firebase_service.dart';
+import '../../core/services/review_service.dart';
 import '../../core/services/storage_service.dart';
 
 class SettingsController extends GetxController {
@@ -359,6 +360,12 @@ class SettingsController extends GetxController {
 
   Future<void> rateApp() async {
     AudioService.to.playButtonClick();
+
+    if (Get.isRegistered<ReviewService>()) {
+      final opened = await ReviewService.to.openStoreListing();
+      if (opened) return;
+    }
+
     final marketUri = Uri.parse('market://details?id=com.aruninnovationstudio.water_bottle_ais');
     final webUri = Uri.parse('https://play.google.com/store/apps/details?id=com.aruninnovationstudio.water_bottle_ais');
 

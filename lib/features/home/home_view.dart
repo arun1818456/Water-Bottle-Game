@@ -3,16 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
-import 'package:water_bottle_ais/core/constants/app_images.dart';
+import '../../core/constants/app_images.dart';
 import '../../core/services/audio_service.dart';
 import '../../core/utils/haptic_feedback_helper.dart';
 import '../../core/utils/number_formatter.dart';
 import '../../core/widgets/free_coins_dialog.dart';
 import '../../core/widgets/google_features_dialog.dart';
 import 'home_controller.dart';
-import 'widgets/home_cartoon_widgets.dart';
+import 'widgets/home_glass_widgets.dart';
 
-/// Main Menu Screen
+/// Main Menu Screen showcasing the illustrated artwork framed by crisp Cyber-Glass HUD & controls
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
 
@@ -67,187 +67,219 @@ class _HomeViewState extends State<HomeView> {
         _showExitDialog();
       },
       child: Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage(AppImages.backGround),
-            fit: BoxFit.cover,
-          ),
-        ),
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    children: [
-                      // Top Bar: Streak (left) & Coins (right)
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          left: 10,
-                          right: 12,
-                          top: 10,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Daily Streak Badge
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Obx(
-                                  () => CartoonStreakBadge(
-                                    streak: storage.dailyStreak.value,
-                                    isBroken: storage.isStreakBroken(),
-                                    onTap: controller.onDailyRewardPressed,
-                                  ),
-                                ),
-                              ),
-                            ),
+        body: Obx(() {
+          final streak = storage.dailyStreak.value;
+          final isStreakBroken = storage.isStreakBroken();
+          final freezeCount = storage.streakFreezeCount.value;
+          final formattedCoins = storage.coins.value.formatCompact;
+          final photoUrl = storage.userPhotoUrl.value;
+          final frameType = storage.equippedLeaderboardFrame.value;
+          final badgeType = storage.equippedLeaderboardBadge.value;
+          final totalStars = storage.totalStarsCollected;
+          final unlockedLevel = storage.unlockedLevel.value;
+          final dailyClaimable = storage.isDailyRewardClaimable();
 
-                            const SizedBox(width: 8),
-
-                            // Coins Pill
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerRight,
-                                child: Obx(
-                                  () => CartoonCoinsBadge(
-                                    formattedCoins: storage.coins.value.formatCompact,
-                                    onTap: () {
-                                      AudioService.to.playButtonClick();
-                                      Get.dialog(
-                                        const FreeCoinsDialog(),
-                                        barrierDismissible: true,
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-              // Shifted Upper Leaderboard Pill
-              Padding(
-                padding: const EdgeInsets.only(right: 14, top: 2),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: CartoonLeaderboardPill(
-                    onTap: controller.onLeaderboardPressed,
-                  ),
-                ),
+          return Container(
+            decoration: const BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage(AppImages.backGround),
+                fit: BoxFit.cover,
               ),
-
-              // Open middle canvas showcasing background_image2.png logo & bottles
-              const Spacer(),
-
-              // Main Play CTA Button
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 42),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 276),
-                  child: RepaintBoundary(
-                    child: CartoonPlayNowButton(
-                      onTap: controller.onPlayPressed,
-                    )
-                        .animate(autoPlay: !Get.testMode)
-                        .scale(duration: 400.ms, curve: Curves.easeOutBack)
-                        .animate(
-                          autoPlay: !Get.testMode,
-                          onPlay: Get.testMode ? null : (c) => c.repeat(),
-                        )
-                        .shimmer(
-                          delay: 2600.ms,
-                          duration: 1300.ms,
-                          color: Colors.white.withValues(alpha: 0.35),
-                        ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 5),
-
-              Obx(
-                () => Text(
-                  'Current Level ${storage.unlockedLevel.value}',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    shadows: cartoonTextOutline(
-                      strokeColor: const Color(0xFF04265E),
-                      strokeWidth: 1.3,
-                      shadowOffsetY: 1.5,
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              // Action Buttons Row: Levels, Shop, Daily, Settings
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: CartoonMenuCard(
-                        label: 'Levels',
-                        iconType: CartoonMenuIconType.levels,
-                        onTap: controller.onLevelSelectPressed,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: CartoonMenuCard(
-                        label: 'Shop',
-                        iconType: CartoonMenuIconType.shop,
-                        onTap: controller.onShopPressed,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Obx(
-                        () => CartoonMenuCard(
-                          label: 'Daily',
-                          iconType: CartoonMenuIconType.daily,
-                          hasBadge: storage.isDailyRewardClaimable(),
-                          onTap: controller.onDailyRewardPressed,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: CartoonMenuCard(
-                        label: 'Settings',
-                        iconType: CartoonMenuIconType.settings,
-                        onTap: controller.onSettingsPressed,
-                      ),
-                    ),
+            ),
+            child: Container(
+              // Soft top & bottom gradient scrims so HUD & Dock pop with high contrast
+              // while keeping the central illustrated game artwork crystal-clear
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    const Color(0xFF050E1B).withValues(alpha: 0.66),
+                    const Color(0xFF050E1B).withValues(alpha: 0.06),
+                    const Color(0xFF050E1B).withValues(alpha: 0.10),
+                    const Color(0xFF040C18).withValues(alpha: 0.90),
                   ],
+                  stops: const [0.0, 0.20, 0.52, 1.0],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
                 ),
               ),
+              child: SafeArea(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight,
+                        ),
+                        child: IntrinsicHeight(
+                          child: Column(
+                            children: [
+                              // Single unified HUD band: identity on the left,
+                              // the two resource counters on the right. The whole
+                              // row scales as one unit on narrow phones so every
+                              // chip keeps the same text size and baseline.
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 14,
+                                  right: 14,
+                                  top: 10,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    // Identity group
+                                    Flexible(
+                                      flex: 4,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: GlassProfileStarsChip(
+                                          photoUrl: photoUrl,
+                                          frameType: frameType,
+                                          badgeType: badgeType,
+                                          totalStars: totalStars,
+                                          onTap:
+                                              controller.onLeaderboardPressed,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    // Resource group — scaled as one unit so the
+                                    // streak and coin chips always match.
+                                    Flexible(
+                                      flex: 7,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerRight,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            GlassStreakPill(
+                                              streak: streak,
+                                              isBroken: isStreakBroken,
+                                              freezeCount: freezeCount,
+                                              onTap: controller
+                                                  .onDailyRewardPressed,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            GlassCoinsPill(
+                                              formattedCoins: formattedCoins,
+                                              onTap: () {
+                                                AudioService.to
+                                                    .playButtonClick();
+                                                Get.dialog(
+                                                  const FreeCoinsDialog(),
+                                                  barrierDismissible: true,
+                                                );
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
 
-              const SizedBox(height: 8),
+                              // Open middle canvas showcasing background_image2.png logo & pouring bottles
+                              const Spacer(),
 
-              // AdMob Banner at bottom of home screen
-              controller.ads.getHomeBannerWidget(),
-            ],
-                  ),
+                              // Level marker reads as the CTA's caption instead
+                              // of floating as an unattached pill.
+                              HomeLevelMarker(level: unlockedLevel),
+
+                              const SizedBox(height: 10),
+
+                              // Main Play CTA Button (high-contrast Amber-Gold)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 42,
+                                ),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 276,
+                                  ),
+                                  child: GlassPlayNowButton(
+                                    onTap: controller.onPlayPressed,
+                                  ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 18),
+
+                              // Bottom dock: Levels, Shop, Daily, Ranks, Settings
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: GlassHomeDockCard(
+                                        label: 'Levels',
+                                        icon: Icons.grid_view_rounded,
+                                        accentColor: const Color(0xFF00E5FF),
+                                        onTap: controller.onLevelSelectPressed,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: GlassHomeDockCard(
+                                        label: 'Shop',
+                                        icon: Icons.storefront_rounded,
+                                        accentColor: const Color(0xFFFFD54F),
+                                        onTap: controller.onShopPressed,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: GlassHomeDockCard(
+                                        label: 'Daily',
+                                        icon: Icons.calendar_month_rounded,
+                                        accentColor: const Color(0xFF00E676),
+                                        hasBadge: dailyClaimable,
+                                        onTap: controller.onDailyRewardPressed,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: GlassHomeDockCard(
+                                        label: 'Ranks',
+                                        icon: Icons.emoji_events_rounded,
+                                        accentColor: const Color(0xFFFFD700),
+                                        onTap: controller.onLeaderboardPressed,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: GlassHomeDockCard(
+                                        label: 'Settings',
+                                        icon: Icons.settings_rounded,
+                                        accentColor: const Color(0xFF90CAF9),
+                                        onTap: controller.onSettingsPressed,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              const SizedBox(height: 8),
+
+                              // AdMob Banner at bottom of home screen
+                              controller.ads.getHomeBannerWidget(),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
-          ),
-        ),
+          );
+        }),
       ),
-    ),
     );
   }
 

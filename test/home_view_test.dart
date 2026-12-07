@@ -58,11 +58,10 @@ void main() {
     await pumpAtSize(tester, const Size(360, 740));
 
     expect(find.text('12'), findsOneWidget);
-    expect(find.text('Day Streak'), findsOneWidget);
     expect(find.text('250'), findsOneWidget);
-    expect(find.text('Leaderboard'), findsOneWidget);
+    expect(find.text('Ranks'), findsOneWidget);
     expect(find.text('PLAY NOW'), findsOneWidget);
-    expect(find.text('Current Level 7'), findsOneWidget);
+    expect(find.text('LEVEL 7'), findsOneWidget);
     expect(find.text('Levels'), findsOneWidget);
     expect(find.text('Shop'), findsOneWidget);
     expect(find.text('Daily'), findsOneWidget);
@@ -76,12 +75,12 @@ void main() {
       (WidgetTester tester) async {
     await pumpAtSize(tester, const Size(320, 640));
     expect(find.text('PLAY NOW'), findsOneWidget);
-    expect(find.text('Leaderboard'), findsOneWidget);
+    expect(find.text('Ranks'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await pumpAtSize(tester, const Size(412, 915));
     expect(find.text('PLAY NOW'), findsOneWidget);
-    expect(find.text('Leaderboard'), findsOneWidget);
+    expect(find.text('Ranks'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());

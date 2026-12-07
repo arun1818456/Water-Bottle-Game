@@ -6,6 +6,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/services/ads_service.dart';
 import '../../../core/services/audio_service.dart';
 import '../../../core/services/firebase_service.dart';
+import '../../../core/services/review_service.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../core/utils/haptic_feedback_helper.dart';
 import '../../../core/widgets/internet_required_dialog.dart';
@@ -638,6 +639,20 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
           ),
           barrierDismissible: false,
         );
+
+        // Prompt native Google Play in-app review after the 3-star victory
+        // animations settle while VictoryDialog is still visible.
+        if (!isTutorial && stars == 3 && Get.isRegistered<ReviewService>()) {
+          final wonLevelId = levelId.value;
+          Future.delayed(const Duration(milliseconds: 1100), () {
+            if (isClosed || !(Get.isDialogOpen ?? false)) return;
+            ReviewService.to.maybeRequestReviewOnVictory(
+              levelId: wonLevelId,
+              stars: stars,
+              isTutorial: isTutorial,
+            );
+          });
+        }
       },
     );
   }

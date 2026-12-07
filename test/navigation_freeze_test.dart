@@ -122,10 +122,11 @@ void main() {
     await tester.pumpWidget(buildApp());
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Double-tap Leaderboard on Home: navigation guard ensures only one route opens
-    await tester.tap(find.text('Leaderboard'));
+    // Double-tap the Ranks dock tile on Home: navigation guard ensures only
+    // one route opens
+    await tester.tap(find.text('Ranks'));
     await tester.pump(const Duration(milliseconds: 20));
-    await tester.tap(find.text('Leaderboard'), warnIfMissed: false);
+    await tester.tap(find.text('Ranks'), warnIfMissed: false);
     await pumpTransition(tester);
 
     expect(find.byType(LeaderboardView), findsOneWidget);
@@ -148,7 +149,7 @@ void main() {
     expect(Get.isRegistered<LeaderboardController>(), isTrue);
 
     // Reopen Leaderboard immediately and close again
-    await tester.tap(find.text('Leaderboard'));
+    await tester.tap(find.text('Ranks'));
     await pumpTransition(tester);
     expect(find.byType(LeaderboardView), findsOneWidget);
 

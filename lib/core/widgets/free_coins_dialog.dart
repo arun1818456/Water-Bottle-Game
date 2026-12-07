@@ -54,9 +54,15 @@ class _FreeCoinsDialogState extends State<FreeCoinsDialog> {
     ads.showRewardedAd(
       customOfflineMessage: 'An internet connection is required to earn free coins. Please connect to the internet and try again.',
       onUserEarnedReward: (reward) async {
-        if (!mounted) return;
+        // Pay out BEFORE touching the widget. The reward arrives when the
+        // fullscreen ad closes, by which point this dialog may already be
+        // disposed (back press, route change, Android recreating the screen).
+        // Bailing out on `mounted` first would mean the player watched a full
+        // ad and received nothing. Storage is a global singleton, so it is
+        // safe to write to it regardless of this widget's state.
         final amount = rewardCoinsAmount;
         await storage.addCoins(amount);
+
         if (!mounted) return;
         AudioService.to.playWinSound();
 

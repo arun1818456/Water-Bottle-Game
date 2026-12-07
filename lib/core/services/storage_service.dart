@@ -57,6 +57,9 @@ class StorageService extends GetxService {
   static const String _keyNotificationIndex = 'asm_notification_message_idx';
   static const String _keyGooglePromoShown = 'asm_google_promo_shown';
   static const String _keyZoomHintShown = 'asm_zoom_hint_shown';
+  static const String _keyLastReviewPromptMs = 'asm_last_review_prompt_ms';
+  static const String _keyReviewPromptCount = 'asm_review_prompt_count';
+  static const String _keyReviewPromptedLevels = 'asm_review_prompted_levels';
   static const String _keyLastSignedInUid = 'asm_last_signed_in_uid';
   static const String _keyCachedLeaderboard = 'asm_cached_cloud_leaderboard';
 
@@ -921,6 +924,58 @@ class StorageService extends GetxService {
 
   Future<void> setZoomHintShown() async {
     await _prefs.setBool(_keyZoomHintShown, true);
+  }
+
+  // --- In-App Review Prompt Cooldown & Milestone Tracking ---
+
+  int getReviewPromptCount() {
+    return _prefs.getInt(_keyReviewPromptCount) ?? 0;
+  }
+
+  int getLastReviewPromptMs() {
+    return _prefs.getInt(_keyLastReviewPromptMs) ?? 0;
+  }
+
+  List<int> getReviewPromptedLevels() {
+    final raw = _prefs.getStringList(_keyReviewPromptedLevels) ?? const [];
+    return raw.map(int.tryParse).whereType<int>().toList();
+  }
+
+  bool shouldRequestInAppReview({
+    required int levelId,
+    required int stars,
+    bool isTutorial = false,
+    DateTime? now,
+  }) {
+    if (isTutorial || stars < 3) return false;
+    if (!AppConstants.reviewMilestoneLevels.contains(levelId)) return false;
+    if (getReviewPromptedLevels().contains(levelId)) return false;
+    if (getReviewPromptCount() >= AppConstants.maxAutoReviewPrompts) return false;
+
+    final lastMs = getLastReviewPromptMs();
+    if (lastMs > 0) {
+      final current = now ?? DateTime.now();
+      final lastDate = DateTime.fromMillisecondsSinceEpoch(lastMs);
+      if (current.difference(lastDate).inDays < AppConstants.reviewCooldownDays) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<void> markInAppReviewRequested(int levelId, {DateTime? now}) async {
+    final current = now ?? DateTime.now();
+    await _prefs.setInt(_keyLastReviewPromptMs, current.millisecondsSinceEpoch);
+    await _prefs.setInt(_keyReviewPromptCount, getReviewPromptCount() + 1);
+
+    final prompted = getReviewPromptedLevels();
+    if (!prompted.contains(levelId)) {
+      prompted.add(levelId);
+      await _prefs.setStringList(
+        _keyReviewPromptedLevels,
+        prompted.map((e) => e.toString()).toList(),
+      );
+    }
   }
 
   // --- Cached Real Firebase Leaderboard (Offline Support) ---

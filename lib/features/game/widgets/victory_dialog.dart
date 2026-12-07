@@ -86,14 +86,27 @@ class _VictoryDialogState extends State<VictoryDialog> {
     AdsService.to.showRewardedAd(
       customOfflineMessage: 'An internet connection is required to watch the ad and double your coins (2x). Please connect to the internet and try again.',
       onUserEarnedReward: (reward) {
+        // Pay out BEFORE touching the widget: if this dialog was disposed while
+        // the fullscreen ad was playing, bailing out on `mounted` would cost the
+        // player the 2x coins they just earned.
+        //
+        // dispose() calls _claimBaseCoinsIfNeeded(), so the base payout may have
+        // already gone out by now. _coinsClaimed tells us which case we are in,
+        // and we top up accordingly so the player always ends up with exactly
+        // 2x and never 3x.
+        if (_doubleCoinsClaimed) return;
+        final basePaidAlready = _coinsClaimed;
+        _doubleCoinsClaimed = true;
+        _coinsClaimed = true;
+        StorageService.to.addCoins(
+          basePaidAlready ? widget.baseCoins : widget.baseCoins * 2,
+        );
+
         if (!mounted) return;
         setState(() {
           _isProcessingAd = false;
-          _doubleCoinsClaimed = true;
-          _coinsClaimed = true;
           _totalEarnedCoins = widget.baseCoins * 2;
         });
-        StorageService.to.addCoins(widget.baseCoins * 2);
       },
       onAdClosed: () {
         if (mounted) {

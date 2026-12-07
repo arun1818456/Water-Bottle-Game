@@ -279,12 +279,16 @@ class _DailyCelebrationDialogState extends State<_DailyCelebrationDialog> {
     AdsService.to.showRewardedAd(
       customOfflineMessage: 'An internet connection is required to double your daily reward. Please connect to the internet and try again.',
       onUserEarnedReward: (reward) {
-        if (!mounted) return;
-        setState(() {
-          _isProcessingAd = false;
-          _isDoubled = true;
-        });
+        // Pay out BEFORE touching the widget: the reward lands when the
+        // fullscreen ad closes, and this dialog may already be disposed by
+        // then. Guarding on `mounted` first would silently drop the coins the
+        // player just earned.
+        if (_isDoubled) return;
+        _isDoubled = true;
         StorageService.to.addCoins(widget.earned);
+
+        if (!mounted) return;
+        setState(() => _isProcessingAd = false);
       },
       onAdClosed: () {
         if (mounted) setState(() => _isProcessingAd = false);

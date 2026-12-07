@@ -32,6 +32,11 @@ class AppConstants {
   static const int skipLevelCoinCost = 400;
   static const int streakRepairCoinCost = 150;
 
+  // In-App Review Prompt Rules (3-Star Milestone Wins)
+  static const List<int> reviewMilestoneLevels = [5, 15, 35, 65];
+  static const int reviewCooldownDays = 21;
+  static const int maxAutoReviewPrompts = 4;
+
   // Star scoring rules:
   // 3 stars = 0 undos used
   // 2 stars = <= 2 undos or 1 hint used
