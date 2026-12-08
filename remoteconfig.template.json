@@ -1,0 +1,34 @@
+{
+  "conditions": [],
+  "parameters": {
+    "min_build_number": {
+      "defaultValue": {
+        "value": "11"
+      },
+      "description": "Minimum required app build number to continue playing",
+      "valueType": "NUMBER"
+    },
+    "force_update_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Enable or disable mandatory force update screen",
+      "valueType": "BOOLEAN"
+    },
+    "update_message": {
+      "defaultValue": {
+        "value": "A new version of AIS Water Bottle is available. Please update to continue playing."
+      },
+      "description": "Message displayed on the force update lock screen",
+      "valueType": "STRING"
+    },
+    "store_url": {
+      "defaultValue": {
+        "value": "https://play.google.com/store/apps/details?id=com.aruninnovationstudio.water_bottle_ais"
+      },
+      "description": "Play Store URL opened by the Update Now button",
+      "valueType": "STRING"
+    }
+  },
+  "parameterGroups": {}
+}

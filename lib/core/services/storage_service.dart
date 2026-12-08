@@ -63,6 +63,10 @@ class StorageService extends GetxService {
   static const String _keyReviewPromptedLevels = 'asm_review_prompted_levels';
   static const String _keyLastSignedInUid = 'asm_last_signed_in_uid';
   static const String _keyCachedLeaderboard = 'asm_cached_cloud_leaderboard';
+  static const String _keyForceUpdateMinBuild = 'asm_force_update_min_build';
+  static const String _keyForceUpdateEnabled = 'asm_force_update_enabled';
+  static const String _keyForceUpdateMessage = 'asm_force_update_message';
+  static const String _keyForceUpdateStoreUrl = 'asm_force_update_store_url';
 
   // Reactive Observables for Real-time UI updates
   final RxInt coins = 100.obs;
@@ -1121,6 +1125,28 @@ class StorageService extends GetxService {
     } catch (_) {
       return [];
     }
+  }
+
+  // --- Force Update Cache (Strict Offline Lock / Case 2) ---
+
+  int get forceUpdateMinBuild => _prefs.getInt(_keyForceUpdateMinBuild) ?? 0;
+
+  bool get forceUpdateEnabled => _prefs.getBool(_keyForceUpdateEnabled) ?? false;
+
+  String get forceUpdateMessage => _prefs.getString(_keyForceUpdateMessage) ?? '';
+
+  String get forceUpdateStoreUrl => _prefs.getString(_keyForceUpdateStoreUrl) ?? '';
+
+  Future<void> saveForceUpdateConfig({
+    required int minBuildNumber,
+    required bool enabled,
+    required String message,
+    required String storeUrl,
+  }) async {
+    await _prefs.setInt(_keyForceUpdateMinBuild, minBuildNumber);
+    await _prefs.setBool(_keyForceUpdateEnabled, enabled);
+    await _prefs.setString(_keyForceUpdateMessage, message);
+    await _prefs.setString(_keyForceUpdateStoreUrl, storeUrl);
   }
 
   // --- Reset Progress ---

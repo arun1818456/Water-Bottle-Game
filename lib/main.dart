@@ -5,11 +5,13 @@ import 'core/constants/app_constants.dart';
 import 'core/services/ads_service.dart';
 import 'core/services/audio_service.dart';
 import 'core/services/firebase_service.dart';
+import 'core/services/force_update_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/review_service.dart';
 import 'core/services/storage_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/daily_reward/daily_reward_view.dart';
+import 'features/force_update/force_update_view.dart';
 import 'features/game/game_view.dart';
 import 'features/home/home_view.dart';
 import 'features/leaderboard/leaderboard_view.dart';
@@ -48,6 +50,7 @@ void main() async {
   await Get.putAsync(() => AudioService().init());
   await Get.putAsync(() => AdsService().init());
   await Get.putAsync(() => FirebaseService().init());
+  await Get.putAsync(() => ForceUpdateService().init());
   await Get.putAsync(() => ReviewService().init());
 
   runApp(const AisWaterBottleApp());
@@ -69,6 +72,11 @@ class AisWaterBottleApp extends StatelessWidget {
         GetPage(
           name: '/splash',
           page: () => const SplashView(),
+          transition: Transition.fade,
+        ),
+        GetPage(
+          name: '/force-update',
+          page: () => const ForceUpdateView(),
           transition: Transition.fade,
         ),
         GetPage(

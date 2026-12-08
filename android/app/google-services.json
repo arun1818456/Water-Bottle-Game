@@ -30,6 +30,14 @@
           }
         },
         {
+          "client_id": "117041960530-geadui6h3mmjk335jpctoisijmvn70su.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aruninnovationstudio.water_bottle_ais",
+            "certificate_hash": "7d94c64611ced5ae99521efada704a61bed136fa"
+          }
+        },
+        {
           "client_id": "117041960530-vnusin6mvancnj9044omn2r4t2t8igf2.apps.googleusercontent.com",
           "client_type": 3
         }

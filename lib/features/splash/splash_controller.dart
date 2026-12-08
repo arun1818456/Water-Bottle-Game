@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../core/constants/app_images.dart';
+import '../../core/services/force_update_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/widgets/app_screen_background.dart';
 
@@ -17,6 +18,10 @@ class SplashController extends GetxController {
   }
 
   Future<void> _startLoadingSequence(BuildContext context) async {
+    final updateCheck = Get.isRegistered<ForceUpdateService>()
+        ? ForceUpdateService.to.checkForUpdate()
+        : Future<bool>.value(false);
+
     final homeAssets = Future.wait([
       precacheImage(const AssetImage(AppImages.backGround), context),
       precacheImage(
@@ -39,8 +44,20 @@ class SplashController extends GetxController {
       await homeAssets.timeout(const Duration(seconds: 3));
     } catch (_) {}
 
+    // Wait up to 6s on Splash; if network is slower, ForceUpdateService finishes
+    // in background and enforces the lock screen as soon as server values arrive.
+    try {
+      await updateCheck.timeout(const Duration(seconds: 6));
+    } catch (_) {}
+
     await Future.delayed(const Duration(milliseconds: 250));
     if (isClosed) return;
+
+    if (Get.isRegistered<ForceUpdateService>() &&
+        ForceUpdateService.to.isUpdateRequired.value) {
+      Get.offAllNamed('/force-update');
+      return;
+    }
 
     // Check if app is opened for the first time (tutorial not yet completed)
     final isFirstTime = !StorageService.to.tutorialCompleted.value;
