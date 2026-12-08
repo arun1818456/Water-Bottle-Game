@@ -37,6 +37,9 @@ class AppConstants {
   static const int reviewCooldownDays = 21;
   static const int maxAutoReviewPrompts = 4;
 
+  // Google Cloud Sign-In Promo Reminder Interval (local-only repeat until signed in)
+  static const int googlePromoRepeatDays = 2;
+
   // Star scoring rules:
   // 3 stars = 0 undos used
   // 2 stars = <= 2 undos or 1 hint used

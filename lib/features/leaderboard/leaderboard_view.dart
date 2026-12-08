@@ -518,7 +518,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
           child: _buildPodiumColumn(
             user: top1,
             rank: 1,
-            height: 195,
+            height: 210,
             accentColor: const Color(0xFFFFD700),
             isGold: true,
           ),
@@ -537,7 +537,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
               child: _buildPodiumColumn(
                 user: top2!,
                 rank: 2,
-                height: 165,
+                height: 180,
                 accentColor: const Color(0xFFE2E8F0),
               ),
             ),
@@ -549,7 +549,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
               child: _buildPodiumColumn(
                 user: top1,
                 rank: 1,
-                height: 195,
+                height: 210,
                 accentColor: const Color(0xFFFFD700),
                 isGold: true,
               ),
@@ -568,7 +568,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
           child: _buildPodiumColumn(
             user: top2!,
             rank: 2,
-            height: 168,
+            height: 184,
             accentColor: const Color(0xFFE2E8F0),
           ),
         ),
@@ -581,7 +581,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
           child: _buildPodiumColumn(
             user: top1,
             rank: 1,
-            height: 202,
+            height: 218,
             accentColor: const Color(0xFFFFD700),
             isGold: true,
           ),
@@ -594,7 +594,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
           child: _buildPodiumColumn(
             user: top3,
             rank: 3,
-            height: 152,
+            height: 168,
             accentColor: const Color(0xFFFFB300),
           ),
         ),
@@ -776,6 +776,44 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                               fontSize: 10,
                               fontWeight: FontWeight.w900,
                               color: Color(0xFFFFD700),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 3),
+
+                  // Level Badge Pill
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: accentColor.withValues(alpha: 0.28),
+                        width: 0.8,
+                      ),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.water_drop_rounded,
+                            size: 10,
+                            color: accentColor.withValues(alpha: 0.9),
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            'Lv ${user.level}',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white.withValues(alpha: 0.85),
                             ),
                           ),
                         ],

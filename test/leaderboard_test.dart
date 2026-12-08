@@ -1,17 +1,38 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:water_bottle_ais/core/constants/app_constants.dart';
+import 'package:water_bottle_ais/core/services/audio_service.dart';
 import 'package:water_bottle_ais/core/services/storage_service.dart';
 import 'package:water_bottle_ais/features/leaderboard/leaderboard_controller.dart';
+import 'package:water_bottle_ais/features/leaderboard/leaderboard_view.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('xyz.luan/audioplayers.global'),
+      (MethodCall methodCall) async => 1,
+    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('xyz.luan/audioplayers'),
+      (MethodCall methodCall) async => 1,
+    );
+
     SharedPreferences.setMockInitialValues({});
     Get.reset();
+    Get.testMode = true;
     await Get.putAsync(() => StorageService().init());
+    await Get.putAsync(() => AudioService().init());
+  });
+
+  tearDown(() {
+    Get.reset();
   });
 
   group('Leaderboard Controller & Ranking Tests (Zero Dummy Data & Cached Cloud Architecture)', () {
@@ -76,6 +97,35 @@ void main() {
       expect(controller.leaderboardUsers.length, equals(1));
       expect(controller.currentUserRank.value, equals(1));
       expect(controller.leaderboardUsers.first.isCurrentUser, isTrue);
+    });
+
+    testWidgets('Top 3 podium cards display each player level alongside stars', (tester) async {
+      await StorageService.to.setUserEmail('player@gmail.com');
+      await StorageService.to.saveCachedLeaderboard([
+        LeaderboardUser(rank: 1, name: 'ApexOne', countryFlag: '🇮🇳', stars: 260, level: 88),
+        LeaderboardUser(rank: 2, name: 'SilverTwo', countryFlag: '🇺🇸', stars: 190, level: 64),
+        LeaderboardUser(rank: 3, name: 'BronzeThree', countryFlag: '🇬🇧', stars: 140, level: 45),
+        LeaderboardUser(rank: 4, name: 'FourthHero', countryFlag: '🇨🇦', stars: 90, level: 22),
+      ]);
+
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(const GetMaterialApp(home: LeaderboardView()));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.text('Lv 88'), findsOneWidget);
+      expect(find.text('Lv 64'), findsOneWidget);
+      expect(find.text('Lv 45'), findsOneWidget);
+      expect(find.text('Lv 22'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
   });
 }

@@ -56,6 +56,7 @@ class StorageService extends GetxService {
   static const String _keyLastRank = 'asm_last_leaderboard_rank';
   static const String _keyNotificationIndex = 'asm_notification_message_idx';
   static const String _keyGooglePromoShown = 'asm_google_promo_shown';
+  static const String _keyGooglePromoLastShownMs = 'asm_google_promo_last_shown_ms';
   static const String _keyZoomHintShown = 'asm_zoom_hint_shown';
   static const String _keyLastReviewPromptMs = 'asm_last_review_prompt_ms';
   static const String _keyReviewPromptCount = 'asm_review_prompt_count';
@@ -179,6 +180,15 @@ class StorageService extends GetxService {
     userPhotoUrl.value = _prefs.getString(_keyUserPhotoUrl) ?? '';
     userEmail.value = _prefs.getString(_keyUserEmail) ?? '';
     userCountryFlag.value = getOrCreateCountryFlag();
+
+    // Migrate legacy one-time promo flag to local 2-day repeating timestamp
+    if ((_prefs.getInt(_keyGooglePromoLastShownMs) ?? 0) <= 0 &&
+        (_prefs.getBool(_keyGooglePromoShown) ?? false)) {
+      _prefs.setInt(
+        _keyGooglePromoLastShownMs,
+        DateTime.now().millisecondsSinceEpoch,
+      );
+    }
   }
 
   // --- User Profile & Identification ---
@@ -906,14 +916,35 @@ class StorageService extends GetxService {
     }
   }
 
-  // --- Google Onboarding / Promo Dialog Flag ---
+  // --- Google Onboarding / Promo Dialog (Local-Only 2-Day Repeat) ---
 
   bool hasGooglePromoBeenShown() {
-    return _prefs.getBool(_keyGooglePromoShown) ?? false;
+    return getGooglePromoLastShownMs() > 0 ||
+        (_prefs.getBool(_keyGooglePromoShown) ?? false);
   }
 
-  Future<void> setGooglePromoShown() async {
+  int getGooglePromoLastShownMs() {
+    return _prefs.getInt(_keyGooglePromoLastShownMs) ?? 0;
+  }
+
+  /// Returns true on first Home visit or every [AppConstants.googlePromoRepeatDays]
+  /// days while the player is still signed out of Google. Strictly local-only.
+  bool shouldShowGooglePromo({required bool isLoggedIn, DateTime? now}) {
+    if (isLoggedIn) return false;
+    final lastMs = getGooglePromoLastShownMs();
+    if (lastMs <= 0) {
+      return !(_prefs.getBool(_keyGooglePromoShown) ?? false);
+    }
+    final current = now ?? DateTime.now();
+    final lastShown = DateTime.fromMillisecondsSinceEpoch(lastMs);
+    return current.difference(lastShown) >=
+        const Duration(days: AppConstants.googlePromoRepeatDays);
+  }
+
+  Future<void> setGooglePromoShown({DateTime? now}) async {
+    final ms = (now ?? DateTime.now()).millisecondsSinceEpoch;
     await _prefs.setBool(_keyGooglePromoShown, true);
+    await _prefs.setInt(_keyGooglePromoLastShownMs, ms);
   }
 
   // --- First-Time Two-Finger Zoom Hint Flag (Local Storage Only) ---

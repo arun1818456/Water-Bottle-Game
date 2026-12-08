@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import '../../core/constants/app_images.dart';
 import '../../core/services/audio_service.dart';
+import '../../core/services/firebase_service.dart';
 import '../../core/utils/haptic_feedback_helper.dart';
 import '../../core/utils/number_formatter.dart';
 import '../../core/widgets/free_coins_dialog.dart';
@@ -20,12 +21,14 @@ class HomeView extends StatefulWidget {
   State<HomeView> createState() => _HomeViewState();
 }
 
-class _HomeViewState extends State<HomeView> {
+class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   late final HomeController controller;
+  bool _isPromoCheckPending = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     controller = Get.isRegistered<HomeController>()
         ? Get.find<HomeController>()
         : Get.put(HomeController(), permanent: true);
@@ -33,27 +36,57 @@ class _HomeViewState extends State<HomeView> {
     _checkAndShowGooglePromo();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkAndShowGooglePromo();
+    }
+  }
+
+  bool get _isGoogleLoggedIn {
+    final storage = controller.storage;
+    if (storage.userEmail.value.isNotEmpty) return true;
+    return Get.isRegistered<FirebaseService>() && FirebaseService.to.isUserLoggedIn;
+  }
+
   void _checkAndShowGooglePromo() {
     final storage = controller.storage;
-    final isLoggedIn = storage.userEmail.value.isNotEmpty;
-    final alreadyShown = storage.hasGooglePromoBeenShown();
+    if (!storage.shouldShowGooglePromo(isLoggedIn: _isGoogleLoggedIn)) {
+      return;
+    }
+    if (_isPromoCheckPending || (Get.isDialogOpen ?? false)) {
+      return;
+    }
 
-    // Pehli baar aane par aur agar user abhi tak Google se logged in nahi hai
-    if (!alreadyShown && !isLoggedIn) {
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        // Mark as shown so it appears strictly once
-        await storage.setGooglePromoShown();
-        if (mounted) {
-          await Future.delayed(const Duration(milliseconds: 650));
-          if (mounted && !storage.userEmail.value.isNotEmpty) {
+    _isPromoCheckPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        if (!mounted) return;
+        await Future.delayed(const Duration(milliseconds: 650));
+        if (!mounted) return;
+        final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+        if (!_isGoogleLoggedIn &&
+            isCurrentRoute &&
+            !(Get.isDialogOpen ?? false) &&
+            storage.shouldShowGooglePromo(isLoggedIn: false)) {
+          await storage.setGooglePromoShown();
+          if (mounted) {
             Get.dialog(
               const GoogleFeaturesDialog(),
               barrierDismissible: true,
             );
           }
         }
-      });
-    }
+      } finally {
+        _isPromoCheckPending = false;
+      }
+    });
   }
 
   @override
