@@ -67,7 +67,7 @@ class BottlePainter extends CustomPainter {
     final neckWidth = w * 0.44;
     final neckHeight = bottle.isTallMulticolor ? 20.0 : h * 0.12;
     final lipHeight = bottle.isTallMulticolor ? 6.0 : h * 0.035;
-    final lipWidth = w * 0.54;
+    final lipWidth = w * 0.56;
     final bodyTop = bottle.isTallMulticolor ? 34.0 : (neckHeight + h * 0.06);
     final cornerRadius = bottle.isTallMulticolor ? w * 0.24 : w * 0.28;
 
@@ -92,6 +92,16 @@ class BottlePainter extends CustomPainter {
     // Neck right
     bottlePath.lineTo((w + lipWidth) / 2, lipHeight);
     bottlePath.close();
+
+    // Subtle magical liquid rim glow behind filled bottles
+    if (!isPouringThisBottle && bottle.isNotEmpty) {
+      final glowColorId = bottle.topColor ?? bottle.layers.first;
+      final auraPalette = AppColors.getLiquidPalette(glowColorId);
+      final ambientGlow = Paint()
+        ..color = auraPalette.highlight.withAlpha(62)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
+      canvas.drawPath(bottlePath, ambientGlow);
+    }
 
     // Clip to inner bottle shape so liquid and effects stay inside
     canvas.save();
@@ -634,17 +644,35 @@ class BottlePainter extends CustomPainter {
               palette.base,
               palette.shadow,
             ],
+            stops: const [0.0, 0.48, 1.0],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ).createShader(Rect.fromLTRB(0, minY, size.width, maxY));
 
         canvas.drawPath(layerPath, liquidPaint);
 
+        // Soft luminous core glow inside liquid
+        final segH = max(10.0, maxY - minY);
+        final coreGlow = Paint()
+          ..shader = RadialGradient(
+            colors: [
+              Colors.white.withAlpha(48),
+              palette.highlight.withAlpha(18),
+              Colors.transparent,
+            ],
+          ).createShader(Rect.fromLTWH(
+            size.width * 0.14,
+            minY + segH * 0.12,
+            size.width * 0.72,
+            segH * 0.76,
+          ));
+        canvas.drawPath(layerPath, coreGlow);
+
         // Add subtle glossy shine streak down along the fluid
         final shinePaint = Paint()
           ..shader = LinearGradient(
             colors: [
-              Colors.white.withAlpha(70),
+              Colors.white.withAlpha(85),
               Colors.white.withAlpha(0),
             ],
             begin: Alignment.centerLeft,
@@ -652,9 +680,72 @@ class BottlePainter extends CustomPainter {
           ).createShader(Rect.fromLTWH(4, minY, size.width * 0.3, segmentHeight));
 
         canvas.drawRect(
-          Rect.fromLTWH(4, minY, size.width * 0.25, maxY - minY),
+          Rect.fromLTWH(4, minY, size.width * 0.24, maxY - minY),
           shinePaint,
         );
+
+        // Glossy micro-bubbles & twinkling star sparkles inside the liquid
+        final seed = (seg.layerIndex * 31 + seg.colorId * 17) % 100;
+        final bubbleFill = Paint()..color = Colors.white.withAlpha(42);
+        final bubbleRim = Paint()
+          ..color = Colors.white.withAlpha(140)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.75;
+
+        for (var bIdx = 0; bIdx < 2; bIdx++) {
+          final bx = size.width * (0.26 + ((seed + bIdx * 37) % 48) / 100.0);
+          final bob = sin(wavePhase + seg.layerIndex + bIdx * 2.1) * 1.8;
+          final by = (minY + segH * (0.34 + bIdx * 0.32) + bob)
+              .clamp(minY + 3.0, maxY - 3.0);
+          final br = 1.6 + ((seed + bIdx) % 2) * 1.1;
+          canvas.drawCircle(Offset(bx, by), br, bubbleFill);
+          canvas.drawCircle(Offset(bx, by), br, bubbleRim);
+          canvas.drawCircle(
+            Offset(bx - br * 0.32, by - br * 0.32),
+            max(0.5, br * 0.28),
+            Paint()..color = Colors.white.withAlpha(200),
+          );
+        }
+
+        // Twinkling 4-point star sparkles + magic dust inside liquid
+        final pulse = (sin(wavePhase + seg.layerIndex * 1.7 + seed * 0.1) + 1.0) * 0.5;
+        final starX = size.width * (0.28 + (seed % 44) / 100.0);
+        final starY = minY + segH * (0.28 + ((seed * 3) % 42) / 100.0);
+        _drawStarGlint(
+          canvas,
+          Offset(starX, starY),
+          2.1 + pulse * 1.6,
+          Colors.white.withAlpha((155 + pulse * 90).toInt()),
+        );
+
+        final dotPaint = Paint()
+          ..color = Colors.white.withAlpha((120 + (1 - pulse) * 100).toInt());
+        canvas.drawCircle(
+          Offset(
+            size.width * (0.76 - (seed % 32) / 100.0),
+            minY + segH * 0.65,
+          ),
+          1.1,
+          dotPaint,
+        );
+
+        // Top-most glossy meniscus highlight arc
+        if (isTopMost) {
+          final midY = (pTopLeft.dy + pTopRight.dy) / 2 + sin(wavePhase) * 2.0;
+          final meniscusPath = Path()
+            ..moveTo(pTopLeft.dx, pTopLeft.dy)
+            ..quadraticBezierTo(
+              size.width * 0.5,
+              midY - 2.5,
+              pTopRight.dx,
+              pTopRight.dy,
+            );
+          final meniscusPaint = Paint()
+            ..color = Colors.white.withAlpha(185)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4;
+          canvas.drawPath(meniscusPath, meniscusPaint);
+        }
 
         // Draw distinct symbol for Colorblind Mode (only when bottle is stable)
         if (isColorblindMode && isBottleStable) {
@@ -820,25 +911,64 @@ class BottlePainter extends CustomPainter {
   }
 
   void _drawGlassReflections(Canvas canvas, Size size, double bodyTop) {
-    // Glass reflection vertical stripe on left side
+    final w = size.width;
+    final h = size.height;
+
+    // 1. Primary left vertical glossy glass highlight stripe
     final highlightPaint = Paint()
       ..shader = LinearGradient(
         colors: [
-          Colors.white.withAlpha(75),
-          Colors.white.withAlpha(25),
+          Colors.white.withAlpha(115),
+          Colors.white.withAlpha(42),
           Colors.white.withAlpha(0),
         ],
         begin: Alignment.centerLeft,
         end: Alignment.centerRight,
-      ).createShader(Rect.fromLTWH(6, bodyTop, size.width * 0.18, size.height - bodyTop));
+      ).createShader(Rect.fromLTWH(4, bodyTop, w * 0.22, h - bodyTop));
 
     final highlightPath = Path()
       ..addRRect(RRect.fromRectAndRadius(
-        Rect.fromLTWH(5, bodyTop + 4, size.width * 0.14, size.height - bodyTop - 14),
+        Rect.fromLTWH(4.2, bodyTop + 4, w * 0.15, h - bodyTop - 16),
         const Radius.circular(8),
       ));
-
     canvas.drawPath(highlightPath, highlightPaint);
+
+    // 2. Crisp thin left-shoulder specular arc
+    final shoulderArc = Path()
+      ..moveTo(w * 0.30, bodyTop * 0.62)
+      ..quadraticBezierTo(w * 0.11, bodyTop * 0.80, w * 0.10, bodyTop + 12);
+    canvas.drawPath(
+      shoulderArc,
+      Paint()
+        ..color = Colors.white.withAlpha(140)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // 3. Secondary crisp right-edge glass reflection
+    final rightHighlight = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Rect.fromLTWH(w - 7.5, bodyTop + 8, 3.2, h - bodyTop - 22),
+        const Radius.circular(4),
+      ));
+    canvas.drawPath(
+      rightHighlight,
+      Paint()..color = Colors.white.withAlpha(85),
+    );
+
+    // 4. Curved bottom thick glass base sheen
+    final baseArc = Path()
+      ..moveTo(w * 0.20, h - 5.5)
+      ..quadraticBezierTo(w * 0.50, h - 1.5, w * 0.80, h - 5.5);
+    canvas.drawPath(
+      baseArc,
+      Paint()
+        ..color = Colors.white.withAlpha(120)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
   void _drawBottleBorders(
@@ -852,7 +982,7 @@ class BottlePainter extends CustomPainter {
   ) {
     // Border color depending on skin
     Color borderColor;
-    double borderWidth = 2.5;
+    double borderWidth = 2.6;
 
     switch (skinType) {
       case 'neon':
@@ -889,9 +1019,19 @@ class BottlePainter extends CustomPainter {
         break;
       case 'glass':
       default:
-        borderColor = Colors.white.withAlpha(180);
-        borderWidth = 2.4;
+        borderColor = Colors.white.withAlpha(215);
+        borderWidth = 2.6;
         break;
+    }
+
+    // Subtle thick inner glass wall highlight for 3D glass look
+    if (skinType == 'glass' || skinType == 'crystal' || skinType == 'diamond') {
+      final innerWallPaint = Paint()
+        ..color = Colors.white.withAlpha(65)
+        ..strokeWidth = 4.6
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round;
+      canvas.drawPath(bottlePath, innerWallPaint);
     }
 
     // Outer Stroke
@@ -903,10 +1043,10 @@ class BottlePainter extends CustomPainter {
 
     canvas.drawPath(bottlePath, borderPaint);
 
-    // Lip top rim cap
+    // 3D Rolled Glass Lip Rim Cap
     final lipRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH((size.width - lipWidth) / 2, 0, lipWidth, lipHeight + 2),
-      const Radius.circular(4),
+      Rect.fromLTWH((size.width - lipWidth) / 2, 0, lipWidth, lipHeight + 2.5),
+      const Radius.circular(5),
     );
 
     final Color lipColor;
@@ -930,16 +1070,33 @@ class BottlePainter extends CustomPainter {
         lipColor = const Color(0xFF00FFCC);
         break;
       default:
-        lipColor = Colors.white.withAlpha(120);
+        lipColor = Colors.white.withAlpha(210);
         break;
     }
+
+    canvas.drawRRect(
+      lipRect,
+      Paint()
+        ..color = Colors.white.withAlpha(45)
+        ..style = PaintingStyle.fill,
+    );
 
     final lipFillPaint = Paint()
       ..color = lipColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
+      ..strokeWidth = 2.2;
 
     canvas.drawRRect(lipRect, lipFillPaint);
+
+    // Bright specular glint on top of bottle lip
+    canvas.drawLine(
+      Offset((size.width - lipWidth) / 2 + 4, 1.5),
+      Offset((size.width + lipWidth) / 2 - 4, 1.5),
+      Paint()
+        ..color = Colors.white.withAlpha(190)
+        ..strokeWidth = 1.2
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
   @override

@@ -67,14 +67,9 @@ enum BottleSkinType {
 
 /// Background Themes available in Shop
 enum BackgroundThemeType {
-  ocean('Ocean Deep', 0, 'Deep azure abyss with calming gradients'),
-  sunset('Sunset Horizon', 200, 'Warm tropical purple and coral sunset'),
-  space('Space Nebula', 350, 'Cosmic deep indigo with twinkling star dust'),
-  forest('Mystic Forest', 500, 'Lush emerald and teal woodland midnight'),
-  aurora('Aurora Borealis', 1200, 'Shimmering emerald and violet polar night sky'),
-  cyberpunk('Cyber City', 2200, 'Electric magenta and neon cyan hyper-grid horizon'),
-  volcanic('Volcanic Core', 3500, 'Smoldering basalt cavern with molten ember glow'),
-  celestial('Celestial Gold', 5000, 'Mythic starlight sanctuary forged in astral gold');
+  classic('Classic Deep', 0, 'Original deep-blue stage with soft ambient glow'),
+  coralReef('Coral Reef', 1200, 'Animated underwater coral reef with fish & light rays'),
+  iceOcean('Ice Ocean', 2000, 'Arctic crystal cavern in ice blue, white & cyan');
 
   final String title;
   final int price;

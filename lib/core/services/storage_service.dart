@@ -78,8 +78,8 @@ class StorageService extends GetxService {
 
   final RxList<String> unlockedBottleSkins = <String>['glass'].obs;
   final RxString equippedBottleSkin = 'glass'.obs;
-  final RxList<String> unlockedBackgrounds = <String>['ocean'].obs;
-  final RxString equippedBackground = 'ocean'.obs;
+  final RxList<String> unlockedBackgrounds = <String>['classic'].obs;
+  final RxString equippedBackground = 'classic'.obs;
   final RxList<String> unlockedEffectStyles = <String>['classic'].obs;
   final RxString equippedEffectStyle = 'classic'.obs;
 
@@ -134,13 +134,20 @@ class StorageService extends GetxService {
     }
     equippedBottleSkin.value = _prefs.getString(_keyEquippedBottle) ?? 'glass';
 
+    final validBgNames = BackgroundThemeType.values.map((e) => e.name).toSet();
     final bgList = _prefs.getStringList(_keyBackgrounds);
     if (bgList != null && bgList.isNotEmpty) {
-      unlockedBackgrounds.assignAll(bgList);
+      final sanitized = bgList.where(validBgNames.contains).toSet()
+        ..add(BackgroundThemeType.classic.name);
+      unlockedBackgrounds.assignAll(sanitized);
     } else {
-      unlockedBackgrounds.assignAll(['ocean']);
+      unlockedBackgrounds.assignAll([BackgroundThemeType.classic.name]);
     }
-    equippedBackground.value = _prefs.getString(_keyEquippedBackground) ?? 'ocean';
+    final savedBg = _prefs.getString(_keyEquippedBackground);
+    equippedBackground.value =
+        (savedBg != null && unlockedBackgrounds.contains(savedBg))
+            ? savedBg
+            : BackgroundThemeType.classic.name;
 
     final effectsList = _prefs.getStringList(_keyEffectStyles);
     if (effectsList != null && effectsList.isNotEmpty) {
@@ -394,10 +401,17 @@ class StorageService extends GetxService {
       }
     }
 
-    // 8. Unlocked Backgrounds: Set union
+    // 8. Unlocked Backgrounds: Set union (filtered to active themes)
+    final validBgNames = BackgroundThemeType.values.map((e) => e.name).toSet();
     if (data.containsKey('unlockedBackgrounds') && data['unlockedBackgrounds'] is List) {
-      final cloudBgs = List<String>.from((data['unlockedBackgrounds'] as List).map((e) => e.toString()));
-      final mergedBgs = Set<String>.from(unlockedBackgrounds)..addAll(cloudBgs);
+      final cloudBgs = (data['unlockedBackgrounds'] as List)
+          .map((e) => e.toString())
+          .where(validBgNames.contains);
+      final mergedBgs = Set<String>.from(
+        unlockedBackgrounds.where(validBgNames.contains),
+      )
+        ..add(BackgroundThemeType.classic.name)
+        ..addAll(cloudBgs);
       unlockedBackgrounds.assignAll(mergedBgs);
       await _prefs.setStringList(_keyBackgrounds, unlockedBackgrounds.toList());
     }
@@ -405,8 +419,11 @@ class StorageService extends GetxService {
     // 9. Equipped Background
     if (data.containsKey('equippedBackground') && data['equippedBackground'] is String) {
       final cloudBg = data['equippedBackground'] as String;
-      if (cloudBg.isNotEmpty && unlockedBackgrounds.contains(cloudBg)) {
-        if (isLocalFresh || equippedBackground.value == 'ocean') {
+      if (cloudBg.isNotEmpty &&
+          validBgNames.contains(cloudBg) &&
+          unlockedBackgrounds.contains(cloudBg)) {
+        if (isLocalFresh ||
+            equippedBackground.value == BackgroundThemeType.classic.name) {
           equippedBackground.value = cloudBg;
           await _prefs.setString(_keyEquippedBackground, cloudBg);
         }
@@ -1203,8 +1220,8 @@ class StorageService extends GetxService {
     levelStars.clear();
     unlockedBottleSkins.assignAll(['glass']);
     equippedBottleSkin.value = 'glass';
-    unlockedBackgrounds.assignAll(['ocean']);
-    equippedBackground.value = 'ocean';
+    unlockedBackgrounds.assignAll(['classic']);
+    equippedBackground.value = 'classic';
     unlockedEffectStyles.assignAll(['classic']);
     equippedEffectStyle.value = 'classic';
     hintPackCount.value = 0;
@@ -1232,8 +1249,8 @@ class StorageService extends GetxService {
     levelStars.clear();
     unlockedBottleSkins.assignAll(['glass']);
     equippedBottleSkin.value = 'glass';
-    unlockedBackgrounds.assignAll(['ocean']);
-    equippedBackground.value = 'ocean';
+    unlockedBackgrounds.assignAll(['classic']);
+    equippedBackground.value = 'classic';
     unlockedEffectStyles.assignAll(['classic']);
     equippedEffectStyle.value = 'classic';
     hintPackCount.value = 0;

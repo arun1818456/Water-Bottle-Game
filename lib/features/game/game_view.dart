@@ -15,7 +15,9 @@ import 'controllers/game_controller.dart';
 import 'models/bottle.dart';
 import 'widgets/bottle_widget.dart';
 import 'widgets/celebration_overlay.dart';
+import 'widgets/ice_ocean_scene_backdrop.dart';
 import 'widgets/pour_stream_overlay.dart';
+import 'widgets/underwater_scene_backdrop.dart';
 
 class GameView extends StatefulWidget {
   final int? levelId;
@@ -166,20 +168,33 @@ class _GameViewState extends State<GameView> {
         final bottlePackCount = storage.extraBottlePackCount.value;
         final revealPackCount = storage.revealPackCount.value;
 
+        final isCoralReef = currentBg == BackgroundThemeType.coralReef.name;
+        final isIceOcean = currentBg == BackgroundThemeType.iceOcean.name;
+        final isCustomScene = isCoralReef || isIceOcean;
+
         return Container(
           decoration: _buildBackgroundDecoration(currentBg),
-          child: SafeArea(
-            child: Stack(
-              key: controller.gameStackKey,
-              children: [
-                // Animated floating particles background layer
-                const _FloatingParticlesBackground(),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Animated underwater coral reef scene when Coral Reef theme is equipped
+              if (isCoralReef) const UnderwaterSceneBackdrop(),
 
-                // Vignette overlay for depth
-                _buildVignetteOverlay(),
+              // Animated arctic crystal cavern scene when Ice Ocean theme is equipped
+              if (isIceOcean) const IceOceanSceneBackdrop(),
 
-                // Ambient stage light aura behind bottles
-                _buildAmbientStageLighting(currentBg),
+              SafeArea(
+                child: Stack(
+                  key: controller.gameStackKey,
+                  children: [
+                    // Animated floating particles for the default Classic Deep theme
+                    if (!isCustomScene) const _FloatingParticlesBackground(),
+
+                    // Vignette overlay for depth
+                    _buildVignetteOverlay(isUnderwater: isCustomScene),
+
+                    // Ambient stage light aura behind bottles
+                    if (!isCustomScene) _buildAmbientStageLighting(currentBg),
 
                 Column(
                   children: [
@@ -393,6 +408,8 @@ class _GameViewState extends State<GameView> {
               ],
             ),
           ),
+            ],
+          ),
         );
       }),
       ),
@@ -401,34 +418,7 @@ class _GameViewState extends State<GameView> {
 
   /// Ambient stage lighting aura centered on the game board
   Widget _buildAmbientStageLighting(String bgType) {
-    Color glowColor;
-    switch (bgType) {
-      case 'sunset':
-        glowColor = const Color(0xFFFF5252);
-        break;
-      case 'space':
-        glowColor = const Color(0xFF7C4DFF);
-        break;
-      case 'forest':
-        glowColor = const Color(0xFF00E676);
-        break;
-      case 'aurora':
-        glowColor = const Color(0xFF64FFDA);
-        break;
-      case 'cyberpunk':
-        glowColor = const Color(0xFFFF4081);
-        break;
-      case 'volcanic':
-        glowColor = const Color(0xFFFF6D00);
-        break;
-      case 'celestial':
-        glowColor = const Color(0xFFFFD740);
-        break;
-      case 'ocean':
-      default:
-        glowColor = const Color(0xFF00E5FF);
-        break;
-    }
+    const glowColor = Color(0xFF00E5FF);
 
     return Positioned.fill(
       child: IgnorePointer(
@@ -454,20 +444,27 @@ class _GameViewState extends State<GameView> {
   }
 
   /// Dark vignette around edges for cinematic game depth
-  Widget _buildVignetteOverlay() {
+  Widget _buildVignetteOverlay({bool isUnderwater = false}) {
     return Positioned.fill(
       child: IgnorePointer(
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: RadialGradient(
               center: Alignment.center,
-              radius: 1.1,
-              colors: [
-                Colors.transparent,
-                Colors.transparent,
-                Colors.black.withValues(alpha: 0.35),
-                Colors.black.withValues(alpha: 0.65),
-              ],
+              radius: 1.15,
+              colors: isUnderwater
+                  ? [
+                      Colors.transparent,
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.08),
+                      Colors.black.withValues(alpha: 0.22),
+                    ]
+                  : [
+                      Colors.transparent,
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.35),
+                      Colors.black.withValues(alpha: 0.65),
+                    ],
               stops: const [0.0, 0.55, 0.85, 1.0],
             ),
           ),
@@ -476,36 +473,13 @@ class _GameViewState extends State<GameView> {
     );
   }
 
-  /// Glowing frosted glass pedestal platform under bottles
+  /// Glowing frosted glass pedestal platform under bottles (Classic Deep theme)
   Widget _buildBoardPedestal(String bgType) {
-    Color rimColor;
-    switch (bgType) {
-      case 'sunset':
-        rimColor = const Color(0xFFFF7043);
-        break;
-      case 'space':
-        rimColor = const Color(0xFF9575CD);
-        break;
-      case 'forest':
-        rimColor = const Color(0xFF4DB6AC);
-        break;
-      case 'aurora':
-        rimColor = const Color(0xFF64FFDA);
-        break;
-      case 'cyberpunk':
-        rimColor = const Color(0xFFFF4081);
-        break;
-      case 'volcanic':
-        rimColor = const Color(0xFFFF6D00);
-        break;
-      case 'celestial':
-        rimColor = const Color(0xFFFFD740);
-        break;
-      case 'ocean':
-      default:
-        rimColor = const Color(0xFF00E5FF);
-        break;
+    if (bgType == BackgroundThemeType.coralReef.name ||
+        bgType == BackgroundThemeType.iceOcean.name) {
+      return const SizedBox.shrink();
     }
+    const rimColor = Color(0xFF00E5FF);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -534,121 +508,49 @@ class _GameViewState extends State<GameView> {
 
   /// Builds ambient multi-layered clean atmospheric background
   BoxDecoration _buildBackgroundDecoration(String bgType) {
-    switch (bgType) {
-      case 'sunset':
-        return const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF1C0824),
-              Color(0xFF2E0D2C),
-              Color(0xFF44122D),
-              Color(0xFF1A0518),
-            ],
-            stops: [0.0, 0.4, 0.75, 1.0],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        );
-      case 'space':
-        return const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF04060E),
-              Color(0xFF0B0E24),
-              Color(0xFF151034),
-              Color(0xFF03040A),
-            ],
-            stops: [0.0, 0.35, 0.75, 1.0],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        );
-      case 'forest':
-        return const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF041210),
-              Color(0xFF092420),
-              Color(0xFF0D3630),
-              Color(0xFF030C0A),
-            ],
-            stops: [0.0, 0.35, 0.75, 1.0],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        );
-      case 'aurora':
-        return const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF041022),
-              Color(0xFF083D3B),
-              Color(0xFF24164A),
-              Color(0xFF030B14),
-            ],
-            stops: [0.0, 0.35, 0.75, 1.0],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        );
-      case 'cyberpunk':
-        return const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF0D0420),
-              Color(0xFF2E0738),
-              Color(0xFF062E47),
-              Color(0xFF05020E),
-            ],
-            stops: [0.0, 0.35, 0.75, 1.0],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        );
-      case 'volcanic':
-        return const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF160503),
-              Color(0xFF330C06),
-              Color(0xFF4D1605),
-              Color(0xFF0F0302),
-            ],
-            stops: [0.0, 0.35, 0.75, 1.0],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        );
-      case 'celestial':
-        return const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF09081B),
-              Color(0xFF1D173D),
-              Color(0xFF3B2810),
-              Color(0xFF070512),
-            ],
-            stops: [0.0, 0.35, 0.75, 1.0],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        );
-      case 'ocean':
-      default:
-        return const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF050E1B),
-              Color(0xFF081B34),
-              Color(0xFF0B264A),
-              Color(0xFF040A14),
-            ],
-            stops: [0.0, 0.35, 0.75, 1.0],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        );
+    if (bgType == BackgroundThemeType.coralReef.name) {
+      return const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Color(0xFF28B5E8),
+            Color(0xFF10609B),
+            Color(0xFF082E54),
+          ],
+          stops: [0.0, 0.55, 1.0],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      );
     }
+
+    if (bgType == BackgroundThemeType.iceOcean.name) {
+      return const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Color(0xFF8CF5FF),
+            Color(0xFF237AC4),
+            Color(0xFF071D44),
+          ],
+          stops: [0.0, 0.50, 1.0],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      );
+    }
+
+    return const BoxDecoration(
+      gradient: LinearGradient(
+        colors: [
+          Color(0xFF050E1B),
+          Color(0xFF081B34),
+          Color(0xFF0B264A),
+          Color(0xFF040A14),
+        ],
+        stops: [0.0, 0.35, 0.75, 1.0],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ),
+    );
   }
 
   /// Modern Top Header Bar containing all Circular Action & Navigation Buttons

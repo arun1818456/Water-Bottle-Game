@@ -1,18 +1,25 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/widgets/app_screen_background.dart';
-import '../../core/widgets/pressable_scale.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/app_images.dart';
 import '../../core/services/audio_service.dart';
 import '../../core/utils/number_formatter.dart';
+import '../../core/widgets/app_screen_background.dart';
 import '../../core/widgets/free_coins_dialog.dart';
+import '../../core/widgets/pressable_scale.dart';
 import '../game/models/bottle.dart';
 import '../game/widgets/bottle_painter.dart';
+import '../game/widgets/ice_ocean_scene_backdrop.dart';
+import '../game/widgets/underwater_scene_backdrop.dart';
 import 'shop_controller.dart';
 
-/// Modern High-Aesthetic Cosmetic Shop View
+/// Clean, organized Cosmetic & Booster Shop View.
+///
+/// Items in cosmetic tabs are grouped into "Your Collection" (equipped & unlocked)
+/// and "Unlock More" (sorted by price) inside a structured 2-column grid so
+/// players can scan, compare, and equip items effortlessly.
 class ShopView extends StatefulWidget {
   const ShopView({super.key});
 
@@ -50,13 +57,10 @@ class _ShopViewState extends State<ShopView> {
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
       body: Stack(
         children: [
-          // Background Image with dark luxury glass overlay
           const Positioned.fill(child: AppScreenBackground()),
-
           SafeArea(
             child: Obx(() {
               final coins = controller.storage.coins.value;
@@ -64,46 +68,48 @@ class _ShopViewState extends State<ShopView> {
               final equippedBottle = controller.storage.equippedBottleSkin.value;
               final equippedBg = controller.storage.equippedBackground.value;
               final equippedEffect = controller.storage.equippedEffectStyle.value;
-              final unlockedBottles = controller.storage.unlockedBottleSkins.toList();
-              final unlockedBgs = controller.storage.unlockedBackgrounds.toList();
-              final unlockedEffects = controller.storage.unlockedEffectStyles.toList();
+              final unlockedBottles =
+                  controller.storage.unlockedBottleSkins.toList();
+              final unlockedBgs =
+                  controller.storage.unlockedBackgrounds.toList();
+              final unlockedEffects =
+                  controller.storage.unlockedEffectStyles.toList();
               final hintPackCount = controller.storage.hintPackCount.value;
-              final bottlePackCount = controller.storage.extraBottlePackCount.value;
+              final bottlePackCount =
+                  controller.storage.extraBottlePackCount.value;
               final revealPackCount = controller.storage.revealPackCount.value;
 
               return Column(
                 children: [
-                  // Top Header Bar
                   _buildTopBar(coins),
-
-                  // Modern 4-Tab Switcher
                   _buildTabSwitcher(controller, selectedTab),
-
-                  const SizedBox(height: 8),
-
-                  // Content List
+                  const SizedBox(height: 4),
                   Expanded(
                     child: switch (selectedTab) {
-                      0 => _buildBottleSkinsList(
+                      0 => _buildBottleSkinsTab(
                           controller,
-                          equippedBottle,
-                          unlockedBottles,
+                          coins: coins,
+                          equippedBottle: equippedBottle,
+                          unlockedBottles: unlockedBottles,
                         ),
-                      1 => _buildBackgroundsList(
+                      1 => _buildBackgroundsTab(
                           controller,
-                          equippedBg,
-                          unlockedBgs,
+                          coins: coins,
+                          equippedBg: equippedBg,
+                          unlockedBgs: unlockedBgs,
                         ),
-                      2 => _buildBoostersList(
+                      2 => _buildBoostersTab(
                           controller,
+                          coins: coins,
                           hintPackCount: hintPackCount,
                           bottlePackCount: bottlePackCount,
                           revealPackCount: revealPackCount,
                         ),
-                      _ => _buildEffectsList(
+                      _ => _buildEffectsTab(
                           controller,
-                          equippedEffect,
-                          unlockedEffects,
+                          coins: coins,
+                          equippedEffect: equippedEffect,
+                          unlockedEffects: unlockedEffects,
                         ),
                     },
                   ),
@@ -116,82 +122,51 @@ class _ShopViewState extends State<ShopView> {
     );
   }
 
-  /// Top Bar with Glass Back Button, Title, and Coins Counter
+  /// Clean Top Bar with Back Button, Title, and Coin Balance Pill
   Widget _buildTopBar(int coins) {
     return Padding(
-      padding: const EdgeInsets.only(left: 16, right: 16, top: 18, bottom: 8),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           PressableScale(
             onTap: _handleBackPressed,
             child: Container(
-              width: 42,
-              height: 42,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFF0E2A52).withValues(alpha: 0.8),
+                color: const Color(0xFF0E2647).withValues(alpha: 0.85),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: const Color(0xFF1E60A8),
-                  width: 1.5,
+                  color: Colors.white.withValues(alpha: 0.16),
+                  width: 1.2,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
-                    blurRadius: 10,
-                  ),
-                ],
               ),
               child: const Icon(
                 Icons.arrow_back_ios_new_rounded,
                 color: Colors.white,
-                size: 18,
+                size: 17,
               ),
             ),
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Column(
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: ShaderMask(
-                      shaderCallback: (bounds) => const LinearGradient(
-                        colors: [
-                          Color(0xFF80E5FF),
-                          Color(0xFFFFFFFF),
-                          Color(0xFFFFD54F),
-                        ],
-                      ).createShader(bounds),
-                      child: const Text(
-                        'COSMETIC SHOP',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 2.0,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: const Text(
+                  'COSMETIC SHOP',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.8,
+                    color: Colors.white,
                   ),
-                  const Text(
-                    'Customize your bottles & themes',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-          GestureDetector(
+          PressableScale(
             onTap: () {
               AudioService.to.playButtonClick();
               Get.dialog(const FreeCoinsDialog());
@@ -199,22 +174,12 @@ class _ShopViewState extends State<ShopView> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF14457F), Color(0xFF0B2B54)],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
+                color: const Color(0xFF0E2647).withValues(alpha: 0.9),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: const Color(0xFFFFD700).withValues(alpha: 0.6),
+                  color: const Color(0xFFFFD700).withValues(alpha: 0.5),
                   width: 1.2,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFFFD700).withValues(alpha: 0.2),
-                    blurRadius: 8,
-                  ),
-                ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -222,31 +187,29 @@ class _ShopViewState extends State<ShopView> {
                   const Icon(
                     Icons.monetization_on_rounded,
                     color: Color(0xFFFFD700),
-                    size: 18,
+                    size: 17,
                   ),
                   const SizedBox(width: 5),
                   Text(
                     coins.formatCompact,
                     style: const TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
                       color: Colors.white,
                     ),
                   ),
                   const SizedBox(width: 5),
                   Container(
-                    width: 18,
-                    height: 18,
+                    width: 17,
+                    height: 17,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF2196F3), Color(0xFF0752C7)],
-                      ),
+                      color: Color(0xFF1E88E5),
                     ),
                     child: const Icon(
                       Icons.add_rounded,
                       color: Colors.white,
-                      size: 14,
+                      size: 13,
                     ),
                   ),
                 ],
@@ -258,13 +221,13 @@ class _ShopViewState extends State<ShopView> {
     );
   }
 
-  /// Modern 4-Tab Switcher (2x2 compact grid so all tabs fit 320px screens cleanly)
+  /// Calm, unified 4-tab bar where only the active category is highlighted.
   Widget _buildTabSwitcher(ShopController controller, int selectedTab) {
     Widget buildTabChip({
       required int index,
       required IconData icon,
       required String label,
-      required List<Color> activeColors,
+      required Color accent,
     }) {
       final isSelected = selectedTab == index;
       return Expanded(
@@ -272,20 +235,19 @@ class _ShopViewState extends State<ShopView> {
           behavior: HitTestBehavior.opaque,
           onTap: () => controller.selectTab(index),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
             decoration: BoxDecoration(
-              gradient: isSelected ? LinearGradient(colors: activeColors) : null,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: isSelected
-                  ? [
-                      BoxShadow(
-                        color: activeColors.first.withValues(alpha: 0.35),
-                        blurRadius: 10,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                  : null,
+              color: isSelected
+                  ? accent.withValues(alpha: 0.18)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isSelected
+                    ? accent.withValues(alpha: 0.8)
+                    : Colors.transparent,
+                width: 1.2,
+              ),
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -294,18 +256,17 @@ class _ShopViewState extends State<ShopView> {
                 children: [
                   Icon(
                     icon,
-                    size: 16,
-                    color: isSelected ? Colors.white : Colors.white60,
+                    size: 15,
+                    color: isSelected ? accent : Colors.white54,
                   ),
                   const SizedBox(width: 5),
                   Text(
                     label,
                     maxLines: 1,
                     style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                       color: isSelected ? Colors.white : Colors.white60,
-                      letterSpacing: 0.4,
                     ),
                   ),
                 ],
@@ -317,15 +278,15 @@ class _ShopViewState extends State<ShopView> {
     }
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: const Color(0xFF08182E).withValues(alpha: 0.9),
-          borderRadius: BorderRadius.circular(20),
+          color: const Color(0xFF07162B).withValues(alpha: 0.88),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: const Color(0xFF1B4E8A).withValues(alpha: 0.5),
-            width: 1.2,
+            color: Colors.white.withValues(alpha: 0.10),
+            width: 1.0,
           ),
         ),
         child: Column(
@@ -336,14 +297,14 @@ class _ShopViewState extends State<ShopView> {
                   index: 0,
                   icon: Icons.liquor_rounded,
                   label: 'Bottle Skins',
-                  activeColors: const [Color(0xFF00E5FF), Color(0xFF0072FF)],
+                  accent: AppColors.primaryCyan,
                 ),
                 const SizedBox(width: 4),
                 buildTabChip(
                   index: 1,
                   icon: Icons.wallpaper_rounded,
                   label: 'Themes & BG',
-                  activeColors: const [Color(0xFF7C4DFF), Color(0xFF304FFE)],
+                  accent: const Color(0xFF9C7BFF),
                 ),
               ],
             ),
@@ -354,14 +315,14 @@ class _ShopViewState extends State<ShopView> {
                   index: 2,
                   icon: Icons.inventory_2_rounded,
                   label: 'Boosters',
-                  activeColors: const [Color(0xFFFFB300), Color(0xFFFF6D00)],
+                  accent: const Color(0xFFFFB300),
                 ),
                 const SizedBox(width: 4),
                 buildTabChip(
                   index: 3,
                   icon: Icons.auto_awesome_rounded,
                   label: 'Effects',
-                  activeColors: const [Color(0xFF00E676), Color(0xFF00B0FF)],
+                  accent: AppColors.accentNeonGreen,
                 ),
               ],
             ),
@@ -371,398 +332,403 @@ class _ShopViewState extends State<ShopView> {
     );
   }
 
-  /// Bottle Skins List
-  Widget _buildBottleSkinsList(
-    ShopController controller,
-    String equippedBottle,
-    List<String> unlockedBottles,
-  ) {
-    final skins = BottleSkinType.values;
+  /// Active status banner at the top of cosmetic tabs
+  Widget _buildActiveSummaryBanner({
+    required String categoryLabel,
+    required String activeTitle,
+    required int unlockedCount,
+    required int totalCount,
+    required Color accentColor,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A1F3B).withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: accentColor.withValues(alpha: 0.35),
+          width: 1.1,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: accentColor,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '$categoryLabel: $activeTitle',
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '$unlockedCount / $totalCount Owned',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Colors.white70,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title, int count) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10, top: 4, left: 2, right: 2),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxLabelWidth =
+              (constraints.maxWidth - 24).clamp(0.0, double.infinity);
+          return Row(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxLabelWidth),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.1,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '($count)',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Container(
+                  height: 1,
+                  color: Colors.white.withValues(alpha: 0.09),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// Renders a list of items in clean 2-column rows that never overflow on small screens.
+  List<Widget> _buildTwoColumnRows(List<Widget> cards) {
+    final rows = <Widget>[];
+    for (var i = 0; i < cards.length; i += 2) {
+      final hasSecond = i + 1 < cards.length;
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: cards[i]),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: hasSecond ? cards[i + 1] : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return rows;
+  }
+
+  /// Tab 0: Bottle Skins
+  Widget _buildBottleSkinsTab(
+    ShopController controller, {
+    required int coins,
+    required String equippedBottle,
+    required List<String> unlockedBottles,
+  }) {
     final sampleBottle = Bottle(layers: [1, 2, 4, 3]);
+    final allSkins = BottleSkinType.values;
+    final activeSkin = allSkins.firstWhere(
+      (s) => s.name == equippedBottle,
+      orElse: () => BottleSkinType.glass,
+    );
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-      physics: const BouncingScrollPhysics(),
-      itemCount: skins.length,
-      itemBuilder: (context, index) {
-        final skin = skins[index];
-        final isUnlocked = unlockedBottles.contains(skin.name);
-        final isEquipped = equippedBottle == skin.name;
+    final owned = allSkins
+        .where((s) => unlockedBottles.contains(s.name))
+        .toList()
+      ..sort((a, b) {
+        if (a.name == equippedBottle) return -1;
+        if (b.name == equippedBottle) return 1;
+        return a.price.compareTo(b.price);
+      });
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 14),
-          padding: const EdgeInsets.all(16),
+    final locked = allSkins
+        .where((s) => !unlockedBottles.contains(s.name))
+        .toList()
+      ..sort((a, b) => a.price.compareTo(b.price));
+
+    Widget buildSkinCard(BottleSkinType skin) {
+      final isUnlocked = unlockedBottles.contains(skin.name);
+      final isEquipped = equippedBottle == skin.name;
+
+      return _CosmeticGridCard(
+        title: skin.title,
+        description: skin.description,
+        price: skin.price,
+        coins: coins,
+        isUnlocked: isUnlocked,
+        isEquipped: isEquipped,
+        accentColor: AppColors.primaryCyan,
+        onTap: () => controller.onBottleAction(skin),
+        preview: Container(
+          height: 102,
+          width: double.infinity,
           decoration: BoxDecoration(
-            gradient: isEquipped
-                ? const LinearGradient(
-                    colors: [Color(0xFF123D6E), Color(0xFF0B2446)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : const LinearGradient(
-                    colors: [Color(0xFF0C2448), Color(0xFF081932)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-            borderRadius: BorderRadius.circular(22),
+            color: Colors.black.withValues(alpha: 0.24),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: isEquipped
-                  ? const Color(0xFF00E5FF)
-                  : const Color(0xFF1E5696).withValues(alpha: 0.4),
-              width: isEquipped ? 2.0 : 1.2,
+                  ? AppColors.primaryCyan.withValues(alpha: 0.45)
+                  : Colors.white.withValues(alpha: 0.08),
             ),
-            boxShadow: isEquipped
-                ? [
-                    BoxShadow(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.25),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
           ),
-          child: Row(
-            children: [
-              // Live Bottle Preview with ambient glow
-              Container(
-                width: 60,
-                height: 105,
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isEquipped
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.4)
-                        : Colors.white10,
-                  ),
-                ),
-                child: Center(
-                  child: SizedBox(
-                    width: 44,
-                    height: 92,
-                    child: CustomPaint(
-                      painter: BottlePainter(
-                        bottle: sampleBottle,
-                        skinType: skin.name,
-                      ),
-                    ),
-                  ),
+          child: Center(
+            child: SizedBox(
+              width: 40,
+              height: 86,
+              child: CustomPaint(
+                painter: BottlePainter(
+                  bottle: sampleBottle,
+                  skinType: skin.name,
                 ),
               ),
+            ),
+          ),
+        ),
+      );
+    }
 
-              const SizedBox(width: 16),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+      physics: const BouncingScrollPhysics(),
+      children: [
+        _buildActiveSummaryBanner(
+          categoryLabel: 'Equipped Bottle',
+          activeTitle: activeSkin.title,
+          unlockedCount: owned.length,
+          totalCount: allSkins.length,
+          accentColor: AppColors.primaryCyan,
+        ),
+        _buildSectionHeader('YOUR COLLECTION', owned.length),
+        ..._buildTwoColumnRows(owned.map(buildSkinCard).toList()),
+        if (locked.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          _buildSectionHeader('UNLOCK MORE', locked.length),
+          ..._buildTwoColumnRows(locked.map(buildSkinCard).toList()),
+        ],
+      ],
+    );
+  }
 
-              // Info column
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+  /// Tab 1: Background Themes
+  Widget _buildBackgroundsTab(
+    ShopController controller, {
+    required int coins,
+    required String equippedBg,
+    required List<String> unlockedBgs,
+  }) {
+    final allBgs = BackgroundThemeType.values;
+    final activeBg = allBgs.firstWhere(
+      (b) => b.name == equippedBg,
+      orElse: () => BackgroundThemeType.classic,
+    );
+
+    final owned = allBgs.where((b) => unlockedBgs.contains(b.name)).toList()
+      ..sort((a, b) {
+        if (a.name == equippedBg) return -1;
+        if (b.name == equippedBg) return 1;
+        return a.price.compareTo(b.price);
+      });
+
+    final locked = allBgs.where((b) => !unlockedBgs.contains(b.name)).toList()
+      ..sort((a, b) => a.price.compareTo(b.price));
+
+    Widget buildBgCard(BackgroundThemeType bg) {
+      final isUnlocked = unlockedBgs.contains(bg.name);
+      final isEquipped = equippedBg == bg.name;
+
+      return _CosmeticGridCard(
+        title: bg.title,
+        description: bg.description,
+        price: bg.price,
+        coins: coins,
+        isUnlocked: isUnlocked,
+        isEquipped: isEquipped,
+        accentColor: const Color(0xFF9C7BFF),
+        onTap: () => controller.onBackgroundAction(bg),
+        preview: Container(
+          height: 96,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: _getThemePreviewGradient(bg),
+            border: Border.all(
+              color: isEquipped
+                  ? const Color(0xFF9C7BFF)
+                  : Colors.white.withValues(alpha: 0.16),
+              width: 1.2,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12.8),
+            child: switch (bg) {
+              BackgroundThemeType.coralReef => _ThemePreviewMedia(
+                  assetPath: AppImages.coralReefPreview,
+                  fallbackPaint: UnderwaterSceneBackdrop.paintPreviewSnapshot,
+                ),
+              BackgroundThemeType.iceOcean => _ThemePreviewMedia(
+                  assetPath: AppImages.iceOceanPreview,
+                  fallbackPaint: IceOceanSceneBackdrop.paintPreviewSnapshot,
+                ),
+              BackgroundThemeType.classic => Stack(
+                  fit: StackFit.expand,
                   children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        skin.title,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      skin.description,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                        height: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (!isUnlocked)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    Center(
+                      child: Container(
+                        width: 78,
+                        height: 78,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFD700).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: const Color(0xFFFFD700).withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.monetization_on_rounded,
-                                color: Color(0xFFFFD700),
-                                size: 14,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${skin.price} Coins',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                  color: Color(0xFFFFD700),
-                                ),
-                              ),
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              const Color(0xFF00E5FF).withValues(alpha: 0.24),
+                              const Color(0xFF00E5FF).withValues(alpha: 0.06),
+                              Colors.transparent,
                             ],
                           ),
                         ),
                       ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(width: 10),
-
-              // Action button
-              _buildActionButton(
-                isEquipped: isEquipped,
-                isUnlocked: isUnlocked,
-                onTap: () => controller.onBottleAction(skin),
-              ),
-            ],
-          ),
-        ).animate().fadeIn(delay: (index * 60).ms, duration: 400.ms).slideX(begin: 0.05, end: 0);
-      },
-    );
-  }
-
-  /// Background Themes List
-  Widget _buildBackgroundsList(
-    ShopController controller,
-    String equippedBg,
-    List<String> unlockedBgs,
-  ) {
-    final bgs = BackgroundThemeType.values;
-
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-      physics: const BouncingScrollPhysics(),
-      itemCount: bgs.length,
-      itemBuilder: (context, index) {
-        final bg = bgs[index];
-        final isUnlocked = unlockedBgs.contains(bg.name);
-        final isEquipped = equippedBg == bg.name;
-
-        return Container(
-          margin: const EdgeInsets.only(bottom: 14),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: isEquipped
-                ? const LinearGradient(
-                    colors: [Color(0xFF1E2254), Color(0xFF0E1336)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : const LinearGradient(
-                    colors: [Color(0xFF0C2448), Color(0xFF081932)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: isEquipped
-                  ? const Color(0xFF7C4DFF)
-                  : const Color(0xFF1E5696).withValues(alpha: 0.4),
-              width: isEquipped ? 2.0 : 1.2,
-            ),
-            boxShadow: isEquipped
-                ? [
-                    BoxShadow(
-                      color: const Color(0xFF7C4DFF).withValues(alpha: 0.25),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
                     ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-          ),
-          child: Row(
-            children: [
-              // Theme color swatch preview
-              Container(
-                width: 60,
-                height: 74,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  gradient: _getThemePreviewGradient(bg.name),
-                  border: Border.all(
-                    color: isEquipped ? const Color(0xFF7C4DFF) : Colors.white24,
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      blurRadius: 6,
-                    ),
-                  ],
-                ),
-                child: Center(
-                  child: Icon(
-                    Icons.wallpaper_rounded,
-                    color: Colors.white.withValues(alpha: 0.7),
-                    size: 26,
-                  ),
-                ),
-              ),
-
-              const SizedBox(width: 16),
-
-              // Info column
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        bg.title,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: 0.3,
-                        ),
+                    const Center(
+                      child: Icon(
+                        Icons.water_drop_rounded,
+                        color: Color(0xFF80E5FF),
+                        size: 28,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      bg.description,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                        height: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (!isUnlocked)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 10,
+                      height: 12,
+                      child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFD700).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(10),
+                          color: const Color(0xFF051122).withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: const Color(0xFFFFD700).withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.monetization_on_rounded,
-                                color: Color(0xFFFFD700),
-                                size: 14,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${bg.price} Coins',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                  color: Color(0xFFFFD700),
-                                ),
-                              ),
-                            ],
+                            color: const Color(0xFF00E5FF).withValues(alpha: 0.28),
+                            width: 0.8,
                           ),
                         ),
                       ),
+                    ),
                   ],
                 ),
-              ),
-
-              const SizedBox(width: 10),
-
-              // Action button
-              _buildActionButton(
-                isEquipped: isEquipped,
-                isUnlocked: isUnlocked,
-                onTap: () => controller.onBackgroundAction(bg),
-              ),
-            ],
+            },
           ),
-        ).animate().fadeIn(delay: (index * 60).ms, duration: 400.ms).slideX(begin: 0.05, end: 0);
-      },
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+      physics: const BouncingScrollPhysics(),
+      children: [
+        _buildActiveSummaryBanner(
+          categoryLabel: 'Active Theme',
+          activeTitle: activeBg.title,
+          unlockedCount: owned.length,
+          totalCount: allBgs.length,
+          accentColor: const Color(0xFF9C7BFF),
+        ),
+        _buildSectionHeader('YOUR COLLECTION', owned.length),
+        ..._buildTwoColumnRows(owned.map(buildBgCard).toList()),
+        if (locked.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          _buildSectionHeader('UNLOCK MORE', locked.length),
+          ..._buildTwoColumnRows(locked.map(buildBgCard).toList()),
+        ],
+      ],
     );
   }
 
-  LinearGradient _getThemePreviewGradient(String name) {
-    switch (name) {
-      case 'sunset':
+  LinearGradient _getThemePreviewGradient(BackgroundThemeType bg) {
+    switch (bg) {
+      case BackgroundThemeType.coralReef:
         return const LinearGradient(
-          colors: [Color(0xFF3E1F47), Color(0xFFFF6F00), Color(0xFFFF4081)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          colors: [Color(0xFF2CC5F2), Color(0xFF10609B), Color(0xFF072D52)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
         );
-      case 'space':
+      case BackgroundThemeType.iceOcean:
         return const LinearGradient(
-          colors: [Color(0xFF0B0C10), Color(0xFF311B92), Color(0xFF7C4DFF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          colors: [Color(0xFF9DF6FF), Color(0xFF237AC4), Color(0xFF071D44)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
         );
-      case 'forest':
+      case BackgroundThemeType.classic:
         return const LinearGradient(
-          colors: [Color(0xFF0F2027), Color(0xFF20BF6B), Color(0xFF0B8793)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-      case 'aurora':
-        return const LinearGradient(
-          colors: [Color(0xFF041022), Color(0xFF00BFA5), Color(0xFF7C4DFF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-      case 'cyberpunk':
-        return const LinearGradient(
-          colors: [Color(0xFF1A0536), Color(0xFFFF4081), Color(0xFF00E5FF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-      case 'volcanic':
-        return const LinearGradient(
-          colors: [Color(0xFF1E0503), Color(0xFFD84315), Color(0xFFFFAB40)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-      case 'celestial':
-        return const LinearGradient(
-          colors: [Color(0xFF09081B), Color(0xFF512DA8), Color(0xFFFFD740)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-      case 'ocean':
-      default:
-        return const LinearGradient(
-          colors: [Color(0xFF0D1B2A), Color(0xFF0072FF), Color(0xFF00E5FF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          colors: [Color(0xFF0B264A), Color(0xFF081B34), Color(0xFF050E1B)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
         );
     }
   }
 
-  /// Boosters Packs Inventory & Purchase List
-  Widget _buildBoostersList(
+  /// Tab 2: Booster Packs & Inventory
+  Widget _buildBoostersTab(
     ShopController controller, {
+    required int coins,
     required int hintPackCount,
     required int bottlePackCount,
     required int revealPackCount,
@@ -770,36 +736,37 @@ class _ShopViewState extends State<ShopView> {
     final packs = BoosterPackType.values;
 
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
       physics: const BouncingScrollPhysics(),
       children: [
-        // Inventory summary bar
+        _buildSectionHeader('YOUR BOOSTER BAG', 3),
         Container(
-          margin: const EdgeInsets.only(bottom: 14),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF0B2242).withValues(alpha: 0.92),
+            color: const Color(0xFF0A1F3B).withValues(alpha: 0.92),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: const Color(0xFFFFB300).withValues(alpha: 0.4),
+              color: const Color(0xFFFFB300).withValues(alpha: 0.35),
             ),
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _buildInventoryChip(
+              _buildBagStatTile(
                 icon: Icons.lightbulb_outline_rounded,
                 color: const Color(0xFF00E676),
                 label: 'Hints',
                 count: hintPackCount,
               ),
-              _buildInventoryChip(
+              _buildBagDivider(),
+              _buildBagStatTile(
                 icon: Icons.add_circle_outline_rounded,
                 color: const Color(0xFF00E5FF),
                 label: '+Bottles',
                 count: bottlePackCount,
               ),
-              _buildInventoryChip(
+              _buildBagDivider(),
+              _buildBagStatTile(
                 icon: Icons.auto_awesome_rounded,
                 color: const Color(0xFFFFD54F),
                 label: 'Reveals',
@@ -808,13 +775,13 @@ class _ShopViewState extends State<ShopView> {
             ],
           ),
         ),
-
-        for (var i = 0; i < packs.length; i++)
+        _buildSectionHeader('BOOSTER PACKS', packs.length),
+        for (final pack in packs)
           _buildBoosterPackCard(
             controller,
-            packs[i],
-            index: i,
-            ownedCount: switch (packs[i].category) {
+            pack,
+            coins: coins,
+            ownedCount: switch (pack.category) {
               BoosterCategory.hint => hintPackCount,
               BoosterCategory.extraBottle => bottlePackCount,
               BoosterCategory.revealHidden => revealPackCount,
@@ -825,30 +792,53 @@ class _ShopViewState extends State<ShopView> {
     );
   }
 
-  Widget _buildInventoryChip({
+  Widget _buildBagDivider() {
+    return Container(
+      width: 1,
+      height: 36,
+      color: Colors.white.withValues(alpha: 0.1),
+    );
+  }
+
+  Widget _buildBagStatTile({
     required IconData icon,
     required Color color,
     required String label,
     required int count,
   }) {
-    return Flexible(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 17),
-            const SizedBox(width: 4),
-            Text(
-              '$label: $count',
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 17),
+              const SizedBox(width: 4),
+              Text(
+                '$count',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
               style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -856,384 +846,421 @@ class _ShopViewState extends State<ShopView> {
   Widget _buildBoosterPackCard(
     ShopController controller,
     BoosterPackType pack, {
-    required int index,
+    required int coins,
     required int? ownedCount,
   }) {
     final (IconData icon, Color accent) = switch (pack.category) {
-      BoosterCategory.hint => (Icons.lightbulb_outline_rounded, const Color(0xFF00E676)),
-      BoosterCategory.extraBottle => (Icons.add_circle_outline_rounded, const Color(0xFF00E5FF)),
-      BoosterCategory.revealHidden => (Icons.auto_awesome_rounded, const Color(0xFFFFD54F)),
-      BoosterCategory.bundle => (Icons.card_giftcard_rounded, const Color(0xFFFF6D00)),
+      BoosterCategory.hint => (
+          Icons.lightbulb_outline_rounded,
+          const Color(0xFF00E676),
+        ),
+      BoosterCategory.extraBottle => (
+          Icons.add_circle_outline_rounded,
+          const Color(0xFF00E5FF),
+        ),
+      BoosterCategory.revealHidden => (
+          Icons.auto_awesome_rounded,
+          const Color(0xFFFFD54F),
+        ),
+      BoosterCategory.bundle => (
+          Icons.card_giftcard_rounded,
+          const Color(0xFFFF7043),
+        ),
     };
+    final canAfford = coins >= pack.price;
+    final isBundle = pack.category == BoosterCategory.bundle;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0C2448), Color(0xFF081932)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
+        color: const Color(0xFF0A1F3B).withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: accent.withValues(alpha: 0.45),
-          width: 1.4,
+          color: isBundle
+              ? accent.withValues(alpha: 0.65)
+              : Colors.white.withValues(alpha: 0.12),
+          width: isBundle ? 1.5 : 1.1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.3),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Row(
         children: [
           Container(
-            width: 56,
-            height: 68,
+            width: 52,
+            height: 60,
             decoration: BoxDecoration(
               color: accent.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: accent.withValues(alpha: 0.6), width: 1.4),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: accent.withValues(alpha: 0.45),
+                width: 1.2,
+              ),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, color: accent, size: 28),
-                if (pack.category != BoosterCategory.bundle)
-                  Text(
-                    'x${pack.quantity}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: accent,
-                    ),
+                Icon(icon, color: accent, size: 24),
+                const SizedBox(height: 2),
+                Text(
+                  isBundle ? 'ALL' : 'x${pack.quantity}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    color: accent,
                   ),
+                ),
               ],
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    pack.title,
-                    maxLines: 1,
-                    style: const TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
+                Row(
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          pack.title,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    if (isBundle) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          'BEST',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   pack.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,
-                    height: 1.3,
+                    height: 1.25,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFD700).withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: const Color(0xFFFFD700).withValues(alpha: 0.4),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.monetization_on_rounded,
-                            color: Color(0xFFFFD700),
-                            size: 14,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${pack.price} Coins',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFFFFD700),
-                            ),
-                          ),
-                        ],
-                      ),
+                if (ownedCount != null) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    'In Bag: $ownedCount',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white60,
                     ),
-                    if (ownedCount != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          'Owned: $ownedCount',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white70,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          GestureDetector(
+          const SizedBox(width: 10),
+          PressableScale(
             onTap: () => controller.onBoosterPackAction(pack),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFFEA79), Color(0xFFFF9800), Color(0xFFE65100)],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
+                gradient: LinearGradient(
+                  colors: canAfford
+                      ? const [Color(0xFFFFB300), Color(0xFFE65100)]
+                      : [
+                          Colors.white.withValues(alpha: 0.10),
+                          Colors.white.withValues(alpha: 0.06),
+                        ],
                 ),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFFFF176), width: 1),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFFF9800).withValues(alpha: 0.35),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: canAfford
+                      ? const Color(0xFFFFE082)
+                      : Colors.white.withValues(alpha: 0.16),
+                  width: 1.0,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.monetization_on_rounded,
+                    color: canAfford ? Colors.white : const Color(0xFFFFD700),
+                    size: 14,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    pack.price.formatCompact,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                      color: canAfford ? Colors.white : Colors.white70,
+                    ),
                   ),
                 ],
-              ),
-              child: const FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'BUY PACK',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: 0.6,
-                  ),
-                ),
               ),
             ),
           ),
         ],
       ),
-    ).animate().fadeIn(delay: (index * 60).ms, duration: 400.ms).slideX(begin: 0.05, end: 0);
-  }
-
-  /// Victory / Pour Effects List
-  Widget _buildEffectsList(
-    ShopController controller,
-    String equippedEffect,
-    List<String> unlockedEffects,
-  ) {
-    final effects = EffectStyleType.values;
-
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-      physics: const BouncingScrollPhysics(),
-      itemCount: effects.length,
-      itemBuilder: (context, index) {
-        final effect = effects[index];
-        final isUnlocked = unlockedEffects.contains(effect.name);
-        final isEquipped = equippedEffect == effect.name;
-
-        final List<Color> previewColors = switch (effect) {
-          EffectStyleType.prism => const [
-              Color(0xFFFF5252),
-              Color(0xFFFFEE58),
-              Color(0xFF40C4FF),
-              Color(0xFFE040FB),
-            ],
-          EffectStyleType.golden => const [
-              Color(0xFFFFF59D),
-              Color(0xFFFFD700),
-              Color(0xFFFF8F00),
-            ],
-          EffectStyleType.plasma => const [
-              Color(0xFF00FFCC),
-              Color(0xFF00E5FF),
-              Color(0xFF7C4DFF),
-            ],
-          EffectStyleType.confetti => const [
-              Color(0xFFFF4081),
-              Color(0xFFFFD740),
-              Color(0xFF00E676),
-              Color(0xFF00E5FF),
-            ],
-          EffectStyleType.classic => const [
-              Color(0xFF80E5FF),
-              Color(0xFF00B0FF),
-            ],
-        };
-
-        return Container(
-          margin: const EdgeInsets.only(bottom: 14),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: isEquipped
-                ? const LinearGradient(
-                    colors: [Color(0xFF0F3B4C), Color(0xFF092234)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : const LinearGradient(
-                    colors: [Color(0xFF0C2448), Color(0xFF081932)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: isEquipped
-                  ? const Color(0xFF00E676)
-                  : const Color(0xFF1E5696).withValues(alpha: 0.4),
-              width: isEquipped ? 2.0 : 1.2,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 60,
-                height: 74,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  gradient: LinearGradient(
-                    colors: previewColors,
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  border: Border.all(color: Colors.white24, width: 1.5),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.auto_awesome_rounded,
-                    color: Colors.white,
-                    size: 28,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        effect.title,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      effect.description,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                        height: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (!isUnlocked)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFD700).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: const Color(0xFFFFD700).withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.monetization_on_rounded,
-                                color: Color(0xFFFFD700),
-                                size: 14,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${effect.price} Coins',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                  color: Color(0xFFFFD700),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              _buildActionButton(
-                isEquipped: isEquipped,
-                isUnlocked: isUnlocked,
-                onTap: () => controller.onEffectStyleAction(effect),
-              ),
-            ],
-          ),
-        ).animate().fadeIn(delay: (index * 60).ms, duration: 400.ms).slideX(begin: 0.05, end: 0);
-      },
     );
   }
 
-  /// Modern High-End Action Button
-  Widget _buildActionButton({
-    required bool isEquipped,
-    required bool isUnlocked,
-    required VoidCallback onTap,
+  /// Tab 3: Pour & Completion Effects
+  Widget _buildEffectsTab(
+    ShopController controller, {
+    required int coins,
+    required String equippedEffect,
+    required List<String> unlockedEffects,
   }) {
+    final allEffects = EffectStyleType.values;
+    final activeEffect = allEffects.firstWhere(
+      (e) => e.name == equippedEffect,
+      orElse: () => EffectStyleType.classic,
+    );
+
+    final owned = allEffects
+        .where((e) => unlockedEffects.contains(e.name))
+        .toList()
+      ..sort((a, b) {
+        if (a.name == equippedEffect) return -1;
+        if (b.name == equippedEffect) return 1;
+        return a.price.compareTo(b.price);
+      });
+
+    final locked = allEffects
+        .where((e) => !unlockedEffects.contains(e.name))
+        .toList()
+      ..sort((a, b) => a.price.compareTo(b.price));
+
+    Widget buildEffectCard(EffectStyleType effect) {
+      final isUnlocked = unlockedEffects.contains(effect.name);
+      final isEquipped = equippedEffect == effect.name;
+      final List<Color> previewColors = switch (effect) {
+        EffectStyleType.prism => const [
+            Color(0xFFFF5252),
+            Color(0xFFFFEE58),
+            Color(0xFF40C4FF),
+            Color(0xFFE040FB),
+          ],
+        EffectStyleType.golden => const [
+            Color(0xFFFFF59D),
+            Color(0xFFFFD700),
+            Color(0xFFFF8F00),
+          ],
+        EffectStyleType.plasma => const [
+            Color(0xFF00FFCC),
+            Color(0xFF00E5FF),
+            Color(0xFF7C4DFF),
+          ],
+        EffectStyleType.confetti => const [
+            Color(0xFFFF4081),
+            Color(0xFFFFD740),
+            Color(0xFF00E676),
+            Color(0xFF00E5FF),
+          ],
+        EffectStyleType.classic => const [
+            Color(0xFF80E5FF),
+            Color(0xFF00B0FF),
+          ],
+      };
+
+      return _CosmeticGridCard(
+        title: effect.title,
+        description: effect.description,
+        price: effect.price,
+        coins: coins,
+        isUnlocked: isUnlocked,
+        isEquipped: isEquipped,
+        accentColor: AppColors.accentNeonGreen,
+        onTap: () => controller.onEffectStyleAction(effect),
+        preview: Container(
+          height: 82,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: LinearGradient(
+              colors: previewColors,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(
+              color: isEquipped
+                  ? AppColors.accentNeonGreen
+                  : Colors.white.withValues(alpha: 0.18),
+              width: 1.2,
+            ),
+          ),
+          child: const Center(
+            child: Icon(
+              Icons.auto_awesome_rounded,
+              color: Colors.white,
+              size: 28,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+      physics: const BouncingScrollPhysics(),
+      children: [
+        _buildActiveSummaryBanner(
+          categoryLabel: 'Active Effect',
+          activeTitle: activeEffect.title,
+          unlockedCount: owned.length,
+          totalCount: allEffects.length,
+          accentColor: AppColors.accentNeonGreen,
+        ),
+        _buildSectionHeader('YOUR COLLECTION', owned.length),
+        ..._buildTwoColumnRows(owned.map(buildEffectCard).toList()),
+        if (locked.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          _buildSectionHeader('UNLOCK MORE', locked.length),
+          ..._buildTwoColumnRows(locked.map(buildEffectCard).toList()),
+        ],
+      ],
+    );
+  }
+}
+
+/// Unified clean 2-column grid card for Bottle Skins, Themes, and Effects.
+class _CosmeticGridCard extends StatelessWidget {
+  final String title;
+  final String description;
+  final int price;
+  final int coins;
+  final bool isUnlocked;
+  final bool isEquipped;
+  final Color accentColor;
+  final Widget preview;
+  final VoidCallback onTap;
+
+  const _CosmeticGridCard({
+    required this.title,
+    required this.description,
+    required this.price,
+    required this.coins,
+    required this.isUnlocked,
+    required this.isEquipped,
+    required this.accentColor,
+    required this.preview,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final canAfford = coins >= price;
+
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: isEquipped
+            ? const Color(0xFF0E2B4D).withValues(alpha: 0.95)
+            : const Color(0xFF091C36).withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isEquipped
+              ? accentColor
+              : Colors.white.withValues(alpha: 0.11),
+          width: isEquipped ? 1.8 : 1.0,
+        ),
+        boxShadow: isEquipped
+            ? [
+                BoxShadow(
+                  color: accentColor.withValues(alpha: 0.20),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          preview,
+          const SizedBox(height: 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              title,
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10.5,
+              color: AppColors.textMuted,
+              height: 1.25,
+            ),
+          ),
+          const Spacer(),
+          const SizedBox(height: 10),
+          _buildCardActionButton(canAfford),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCardActionButton(bool canAfford) {
     if (isEquipped) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        height: 34,
         decoration: BoxDecoration(
-          color: const Color(0xFF00E676).withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(14),
+          color: const Color(0xFF00E676).withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(11),
           border: Border.all(
-            color: const Color(0xFF00E676),
-            width: 1.2,
+            color: const Color(0xFF00E676).withValues(alpha: 0.8),
+            width: 1.1,
           ),
         ),
         child: const FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.check_rounded, color: Color(0xFF00E676), size: 16),
+              Icon(Icons.check_rounded, color: Color(0xFF00E676), size: 15),
               SizedBox(width: 4),
               Text(
                 'Active',
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   color: Color(0xFF00E676),
                 ),
               ),
@@ -1241,83 +1268,181 @@ class _ShopViewState extends State<ShopView> {
           ),
         ),
       );
-    } else if (isUnlocked) {
-      return GestureDetector(
+    }
+
+    if (isUnlocked) {
+      return PressableScale(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          height: 34,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF00E5FF), Color(0xFF0072FF)],
+            color: accentColor.withValues(alpha: 0.20),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(
+              color: accentColor.withValues(alpha: 0.75),
+              width: 1.1,
             ),
-            borderRadius: BorderRadius.circular(14),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
           ),
-          child: const FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              'EQUIP',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
-                letterSpacing: 0.8,
+          child: const Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'EQUIP',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  letterSpacing: 0.8,
+                ),
               ),
             ),
           ),
         ),
       );
-    } else {
-      return GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFFEA79), Color(0xFFFF9800), Color(0xFFE65100)],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: const Color(0xFFFFF176),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFFF9800).withValues(alpha: 0.4),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
+    }
+
+    return PressableScale(
+      onTap: onTap,
+      child: Container(
+        height: 34,
+        decoration: BoxDecoration(
+          gradient: canAfford
+              ? const LinearGradient(
+                  colors: [Color(0xFFFFB300), Color(0xFFE65100)],
+                )
+              : null,
+          color: canAfford ? null : Colors.white.withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(
+            color: canAfford
+                ? const Color(0xFFFFE082)
+                : Colors.white.withValues(alpha: 0.16),
+            width: 1.0,
           ),
-          child: const FittedBox(
+        ),
+        child: Center(
+          child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.lock_open_rounded, color: Colors.white, size: 14),
-                SizedBox(width: 4),
+                Icon(
+                  Icons.monetization_on_rounded,
+                  color: canAfford ? Colors.white : const Color(0xFFFFD700),
+                  size: 14,
+                ),
+                const SizedBox(width: 4),
                 Text(
-                  'UNLOCK',
+                  price.formatCompact,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: 0.8,
+                    color: canAfford ? Colors.white : Colors.white70,
                   ),
                 ),
               ],
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
+}
+
+/// Renders the bundled PNG theme preview when present in the app's asset bundle
+/// and falls back cleanly to painting the exact same scene snapshot if the app
+/// was only hot-reloaded after adding new image assets.
+class _ThemePreviewMedia extends StatefulWidget {
+  final String assetPath;
+  final void Function(Canvas canvas, Size size) fallbackPaint;
+
+  const _ThemePreviewMedia({
+    required this.assetPath,
+    required this.fallbackPaint,
+  });
+
+  @override
+  State<_ThemePreviewMedia> createState() => _ThemePreviewMediaState();
+}
+
+class _ThemePreviewMediaState extends State<_ThemePreviewMedia> {
+  static final Map<String, bool> _availabilityCache = {};
+  bool _useAsset = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _checkAssetAvailability();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ThemePreviewMedia oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.assetPath != widget.assetPath) {
+      _checkAssetAvailability();
     }
   }
+
+  Future<void> _checkAssetAvailability() async {
+    final cached = _availabilityCache[widget.assetPath];
+    if (cached != null) {
+      if (_useAsset != cached && mounted) {
+        setState(() => _useAsset = cached);
+      }
+      return;
+    }
+
+    var available = false;
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(
+        DefaultAssetBundle.of(context),
+      );
+      available = manifest.listAssets().contains(widget.assetPath);
+    } catch (_) {
+      available = false;
+    }
+
+    _availabilityCache[widget.assetPath] = available;
+    if (mounted && _useAsset != available) {
+      setState(() => _useAsset = available);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_useAsset) {
+      return Image.asset(
+        widget.assetPath,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: 96,
+        errorBuilder: (_, _, _) => RepaintBoundary(
+          child: CustomPaint(
+            painter: _ThemeSnapshotPainter(widget.fallbackPaint),
+            size: const Size(double.infinity, 96),
+          ),
+        ),
+      );
+    }
+
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _ThemeSnapshotPainter(widget.fallbackPaint),
+        size: const Size(double.infinity, 96),
+      ),
+    );
+  }
+}
+
+class _ThemeSnapshotPainter extends CustomPainter {
+  final void Function(Canvas canvas, Size size) onPaint;
+
+  const _ThemeSnapshotPainter(this.onPaint);
+
+  @override
+  void paint(Canvas canvas, Size size) => onPaint(canvas, size);
+
+  @override
+  bool shouldRepaint(covariant _ThemeSnapshotPainter oldDelegate) =>
+      oldDelegate.onPaint != onPaint;
 }

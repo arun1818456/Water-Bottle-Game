@@ -56,25 +56,38 @@ void main() {
       BottleSkinType.values.where((s) => s.price >= 1000 && s.price <= 5000).length,
       greaterThanOrEqualTo(4),
     );
-    expect(
-      BackgroundThemeType.values.where((b) => b.price >= 1000 && b.price <= 5000).length,
-      greaterThanOrEqualTo(4),
-    );
+    expect(BackgroundThemeType.values.length, equals(3));
+    expect(BackgroundThemeType.classic.price, equals(0));
+    expect(BackgroundThemeType.coralReef.price, greaterThan(0));
+    expect(BackgroundThemeType.iceOcean.price, greaterThan(0));
     expect(EffectStyleType.values.length, greaterThanOrEqualTo(5));
 
     expect(await storage.buyAndUnlockBottleSkin(BottleSkinType.cyber), isTrue);
     expect(storage.equippedBottleSkin.value, equals('cyber'));
     expect(storage.unlockedBottleSkins, contains('cyber'));
 
-    expect(await storage.buyAndUnlockBackground(BackgroundThemeType.celestial), isTrue);
-    expect(storage.equippedBackground.value, equals('celestial'));
-    expect(storage.unlockedBackgrounds, contains('celestial'));
+    expect(await storage.buyAndUnlockBackground(BackgroundThemeType.coralReef), isTrue);
+    expect(storage.equippedBackground.value, equals('coralReef'));
+    expect(storage.unlockedBackgrounds, contains('coralReef'));
+
+    expect(await storage.buyAndUnlockBackground(BackgroundThemeType.iceOcean), isTrue);
+    expect(storage.equippedBackground.value, equals('iceOcean'));
+    expect(storage.unlockedBackgrounds, contains('iceOcean'));
 
     expect(await storage.buyAndUnlockEffectStyle(EffectStyleType.confetti), isTrue);
     expect(storage.equippedEffectStyle.value, equals('confetti'));
     expect(storage.unlockedEffectStyles, contains('confetti'));
 
-    expect(storage.coins.value, equals(20000 - 5000 - 5000 - 3500));
+    expect(
+      storage.coins.value,
+      equals(
+        20000 -
+            5000 -
+            BackgroundThemeType.coralReef.price -
+            BackgroundThemeType.iceOcean.price -
+            3500,
+      ),
+    );
   });
 
   test('Booster packs purchase and cloud merge preserve inventory and effects', () async {
