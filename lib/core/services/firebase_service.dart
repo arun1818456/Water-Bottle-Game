@@ -425,10 +425,19 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
         final flag = data['countryFlag'] as String? ?? '🇮🇳';
         final stars = data['totalStars'] as int? ?? 0;
         final level = data['unlockedLevel'] as int? ?? 1;
+        final rawLevelStars = data['levelStars'];
+        final int? cloudCompletedLevels =
+            rawLevelStars is Map ? rawLevelStars.length : null;
         final frameType = data['equippedLeaderboardFrame'] as String? ?? 'classic';
         final badgeType = data['equippedLeaderboardBadge'] as String? ?? 'none';
 
         final isCurrent = currentUserId != null && uId == currentUserId;
+        final int? completedLevels = isCurrent
+            ? (cloudCompletedLevels != null &&
+                    cloudCompletedLevels > StorageService.to.completedLevelsCount
+                ? cloudCompletedLevels
+                : StorageService.to.completedLevelsCount)
+            : cloudCompletedLevels;
 
         users.add(LeaderboardUser(
           rank: i + 1,
@@ -438,6 +447,7 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
           countryFlag: flag,
           stars: stars,
           level: level,
+          completedLevels: completedLevels,
           isCurrentUser: isCurrent,
           frameType: frameType,
           badgeType: badgeType,
@@ -466,6 +476,7 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
             countryFlag: myFlag,
             stars: myStars,
             level: myLevel,
+            completedLevels: storage.completedLevelsCount,
             isCurrentUser: true,
             frameType: storage.equippedLeaderboardFrame.value,
             badgeType: storage.equippedLeaderboardBadge.value,
@@ -483,6 +494,7 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
             countryFlag: u.countryFlag,
             stars: u.stars,
             level: u.level,
+            completedLevels: u.completedLevels,
             isCurrentUser: u.isCurrentUser,
             frameType: u.frameType,
             badgeType: u.badgeType,

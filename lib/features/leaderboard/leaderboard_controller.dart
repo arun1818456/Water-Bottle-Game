@@ -12,6 +12,7 @@ class LeaderboardUser {
   final String countryFlag;
   final int stars;
   final int level;
+  final int? completedLevels;
   final bool isCurrentUser;
   final String frameType;
   final String badgeType;
@@ -24,10 +25,35 @@ class LeaderboardUser {
     required this.countryFlag,
     required this.stars,
     required this.level,
+    this.completedLevels,
     this.isCurrentUser = false,
     this.frameType = 'classic',
     this.badgeType = 'none',
   });
+
+  /// Number of completed levels (uses explicit count when available, otherwise inferred from level/stars).
+  int get effectiveCompletedLevels {
+    if (completedLevels != null && completedLevels! >= 0) {
+      return completedLevels!;
+    }
+    if (stars <= 0) return 0;
+    final byLevel = level > 1 ? level - 1 : 0;
+    final byStars = (stars / 3).ceil();
+    return byLevel > byStars ? byLevel : byStars;
+  }
+
+  /// Maximum possible stars for the player's completed levels (3 per level).
+  int get maxStarsForCompletedLevels => effectiveCompletedLevels * 3;
+
+  /// Ratio (0.0..1.0) of earned stars vs maximum possible stars for completed levels.
+  double get starCompletionProgress {
+    final maxStars = maxStarsForCompletedLevels;
+    if (maxStars <= 0) return 0.0;
+    return (stars / maxStars).clamp(0.0, 1.0);
+  }
+
+  /// Whole percentage (0..100) of earned stars across completed levels.
+  int get starCompletionPercentage => (starCompletionProgress * 100).round();
 }
 
 class LeaderboardController extends GetxController {
@@ -48,6 +74,9 @@ class LeaderboardController extends GetxController {
 
   /// Current user's resolved level (max of local and cloud).
   final RxInt userLevel = 1.obs;
+
+  /// Current user's completed levels count for star-mastery percentage.
+  final RxInt userCompletedLevels = 0.obs;
 
   // Guards against overlapping loads (e.g. onInit + view refresh + dialog refresh firing together)
   bool _isFetching = false;
@@ -86,6 +115,7 @@ class LeaderboardController extends GetxController {
 
     userTotalStars.value = storage.totalStarsCollected;
     userLevel.value = storage.unlockedLevel.value;
+    userCompletedLevels.value = storage.completedLevelsCount;
 
     final firebaseService = Get.isRegistered<FirebaseService>() ? FirebaseService.to : null;
     final loggedIn = (firebaseService != null && firebaseService.isInitialized)
@@ -150,6 +180,7 @@ class LeaderboardController extends GetxController {
       countryFlag: countryFlag,
       stars: userTotalStars.value,
       level: storage.unlockedLevel.value,
+      completedLevels: storage.completedLevelsCount,
       isCurrentUser: true,
       frameType: storage.equippedLeaderboardFrame.value,
       badgeType: storage.equippedLeaderboardBadge.value,
@@ -181,6 +212,11 @@ class LeaderboardController extends GetxController {
         // Always take the latest local stars and level if higher or updated!
         final resolvedStars = myStars > u.stars ? myStars : u.stars;
         final resolvedLevel = myLevel > u.level ? myLevel : u.level;
+        final localCompleted = storage.completedLevelsCount;
+        final resolvedCompleted =
+            u.completedLevels != null && u.completedLevels! > localCompleted
+                ? u.completedLevels!
+                : localCompleted;
         updatedList.add(LeaderboardUser(
           rank: u.rank,
           name: u.name,
@@ -189,6 +225,7 @@ class LeaderboardController extends GetxController {
           countryFlag: myFlag,
           stars: resolvedStars,
           level: resolvedLevel,
+          completedLevels: resolvedCompleted,
           isCurrentUser: true,
           frameType: myFrame,
           badgeType: myBadge,
@@ -207,6 +244,7 @@ class LeaderboardController extends GetxController {
         countryFlag: myFlag,
         stars: myStars,
         level: myLevel,
+        completedLevels: storage.completedLevelsCount,
         isCurrentUser: true,
         frameType: myFrame,
         badgeType: myBadge,
@@ -231,6 +269,7 @@ class LeaderboardController extends GetxController {
         countryFlag: u.countryFlag,
         stars: u.stars,
         level: u.level,
+        completedLevels: u.completedLevels,
         isCurrentUser: u.isCurrentUser,
         frameType: u.frameType,
         badgeType: u.badgeType,
@@ -253,6 +292,7 @@ class LeaderboardController extends GetxController {
     final me = updatedList[userRank - 1];
     userTotalStars.value = me.stars;
     userLevel.value = me.level;
+    userCompletedLevels.value = me.effectiveCompletedLevels;
     if (userRank > 1) {
       final gap = updatedList[userRank - 2].stars - me.stars;
       starsToNextRank.value = gap < 0 ? 0 : gap + 1;
@@ -278,6 +318,7 @@ class LeaderboardController extends GetxController {
           x.countryFlag != y.countryFlag ||
           x.stars != y.stars ||
           x.level != y.level ||
+          x.completedLevels != y.completedLevels ||
           x.isCurrentUser != y.isCurrentUser ||
           x.frameType != y.frameType ||
           x.badgeType != y.badgeType) {
@@ -302,6 +343,7 @@ class LeaderboardController extends GetxController {
           countryFlag: u.countryFlag,
           stars: u.stars,
           level: u.level,
+          completedLevels: u.completedLevels,
           isCurrentUser: true,
           frameType: myFrame,
           badgeType: myBadge,

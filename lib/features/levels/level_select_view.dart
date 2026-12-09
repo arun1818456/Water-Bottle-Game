@@ -5,7 +5,6 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/audio_service.dart';
 import '../../core/widgets/app_screen_background.dart';
 import '../../core/widgets/pressable_scale.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/utils/number_formatter.dart';
 import 'level_controller.dart';
 
@@ -61,6 +60,8 @@ class _LevelSelectViewState extends State<LevelSelectView> {
               final levelIds = controller.filteredLevelIds;
 
               final totalStars = controller.storage.totalStarsCollected;
+              final starProgress = controller.storage.starCompletionProgress;
+              final starPercent = controller.storage.starCompletionPercentage;
 
               return Column(
                 children: [
@@ -68,7 +69,12 @@ class _LevelSelectViewState extends State<LevelSelectView> {
                   _buildTopBar(coins),
 
                   // Progress Stats Banner
-                  _buildProgressBanner(unlockedLevel, totalStars),
+                  _buildProgressBanner(
+                    unlockedLevel,
+                    totalStars,
+                    starProgress: starProgress,
+                    starPercent: starPercent,
+                  ),
 
                   const SizedBox(height: 12),
 
@@ -233,11 +239,12 @@ class _LevelSelectViewState extends State<LevelSelectView> {
   }
 
   /// Progress Summary Banner
-  Widget _buildProgressBanner(int unlockedLevel, int totalStars) {
-    final maxLevel = AppConstants.totalHandcraftedLevels;
-    final maxStars = maxLevel * 3;
-    final progress = (unlockedLevel / maxLevel).clamp(0.0, 1.0);
-
+  Widget _buildProgressBanner(
+    int unlockedLevel,
+    int totalStars, {
+    required double starProgress,
+    required int starPercent,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Container(
@@ -263,7 +270,7 @@ class _LevelSelectViewState extends State<LevelSelectView> {
         ),
         child: Row(
           children: [
-            // Level progress
+            // Level & Star Mastery progress
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,7 +283,7 @@ class _LevelSelectViewState extends State<LevelSelectView> {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            'Level $unlockedLevel / $maxLevel',
+                            'Level $unlockedLevel',
                             maxLines: 1,
                             style: const TextStyle(
                               fontSize: 14,
@@ -288,7 +295,7 @@ class _LevelSelectViewState extends State<LevelSelectView> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        '${(progress * 100).toInt()}%',
+                        '$starPercent%',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -301,7 +308,7 @@ class _LevelSelectViewState extends State<LevelSelectView> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
                     child: LinearProgressIndicator(
-                      value: progress,
+                      value: starProgress,
                       minHeight: 6,
                       backgroundColor: Colors.white12,
                       valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF00E5FF)),
@@ -340,13 +347,6 @@ class _LevelSelectViewState extends State<LevelSelectView> {
                         fontSize: 14,
                         fontWeight: FontWeight.w900,
                         color: Color(0xFFFFD700),
-                      ),
-                    ),
-                    Text(
-                      '/${maxStars.formatCompact}',
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: Colors.white54,
                       ),
                     ),
                   ],

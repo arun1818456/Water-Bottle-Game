@@ -127,5 +127,33 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });
+
+    test('Completed-level star percentage calculates earned stars over completed levels * 3', () async {
+      // Fresh player: 0 completed levels -> 0%
+      expect(StorageService.to.completedLevelsCount, equals(0));
+      expect(StorageService.to.starCompletionPercentage, equals(0));
+
+      // Complete 4 levels with 9 total stars out of 12 (4 * 3) => 75%
+      await StorageService.to.completeLevel(1, 3);
+      await StorageService.to.completeLevel(2, 2);
+      await StorageService.to.completeLevel(3, 2);
+      await StorageService.to.completeLevel(4, 2);
+
+      expect(StorageService.to.completedLevelsCount, equals(4));
+      expect(StorageService.to.maxStarsForCompletedLevels, equals(12));
+      expect(StorageService.to.totalStarsCollected, equals(9));
+      expect(StorageService.to.starCompletionPercentage, equals(75));
+
+      final user = LeaderboardUser(
+        rank: 1,
+        name: 'Tester',
+        countryFlag: '🇮🇳',
+        stars: 9,
+        level: 5,
+        completedLevels: 4,
+      );
+      expect(user.starCompletionPercentage, equals(75));
+      expect(user.starCompletionProgress, closeTo(0.75, 0.001));
+    });
   });
 }

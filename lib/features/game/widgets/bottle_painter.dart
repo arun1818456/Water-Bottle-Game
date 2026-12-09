@@ -229,7 +229,7 @@ class BottlePainter extends CustomPainter {
 
       // Tiny sparkling bubbles in the empty glass base
       final bubblePaint = Paint()
-        ..color = Colors.white.withAlpha(160)
+        ..color = Colors.white.withAlpha(75)
         ..style = PaintingStyle.fill;
       for (var i = 0; i < 6; i++) {
         final bx = size.width * (0.2 + (i * 0.12));
@@ -582,11 +582,11 @@ class BottlePainter extends CustomPainter {
 
         // Micro-bubbles inside crystal water
         final bubbleStroke = Paint()
-          ..color = Colors.white.withAlpha(175)
+          ..color = Colors.white.withAlpha(75)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 0.8;
         final bubbleFill = Paint()
-          ..color = Colors.white.withAlpha(55)
+          ..color = Colors.white.withAlpha(24)
           ..style = PaintingStyle.fill;
         final segH = max(10.0, maxY - minY);
         for (var bIdx = 0; bIdx < 3; bIdx++) {
@@ -697,9 +697,9 @@ class BottlePainter extends CustomPainter {
 
         // Glossy micro-bubbles & twinkling star sparkles inside the liquid
         final seed = (seg.layerIndex * 31 + seg.colorId * 17) % 100;
-        final bubbleFill = Paint()..color = Colors.white.withAlpha(42);
+        final bubbleFill = Paint()..color = Colors.white.withAlpha(20);
         final bubbleRim = Paint()
-          ..color = Colors.white.withAlpha(140)
+          ..color = Colors.white.withAlpha(65)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 0.75;
 
@@ -714,7 +714,7 @@ class BottlePainter extends CustomPainter {
           canvas.drawCircle(
             Offset(bx - br * 0.32, by - br * 0.32),
             max(0.5, br * 0.28),
-            Paint()..color = Colors.white.withAlpha(200),
+            Paint()..color = Colors.white.withAlpha(90),
           );
         }
 
@@ -730,7 +730,7 @@ class BottlePainter extends CustomPainter {
         );
 
         final dotPaint = Paint()
-          ..color = Colors.white.withAlpha((120 + (1 - pulse) * 100).toInt());
+          ..color = Colors.white.withAlpha((65 + (1 - pulse) * 55).toInt());
         canvas.drawCircle(
           Offset(
             size.width * (0.76 - (seed % 32) / 100.0),

@@ -272,7 +272,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                                   itemCount: displayList.length,
                                   itemBuilder: (context, index) {
                                     final user = displayList[index];
-                                    return _buildPlayerRow(user, index, top1.stars);
+                                    return _buildPlayerRow(user, index);
                                   },
                                   separatorBuilder: (context, index) => const SizedBox(height: 6),
                                 ),
@@ -816,6 +816,16 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                               color: Colors.white.withValues(alpha: 0.85),
                             ),
                           ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '• ${user.starCompletionPercentage}%',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              color: accentColor.withValues(alpha: 0.95),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -902,7 +912,7 @@ class _LeaderboardViewState extends State<LeaderboardView> {
   }
 
   /// Individual Player Row in Standings List
-  Widget _buildPlayerRow(LeaderboardUser user, int index, int topStars) {
+  Widget _buildPlayerRow(LeaderboardUser user, int index) {
     final isMe = user.isCurrentUser;
     final hasClimbed = isMe && controller.hasRankClimbed.value;
     final Color? medalColor = switch (user.rank) {
@@ -911,8 +921,8 @@ class _LeaderboardViewState extends State<LeaderboardView> {
       3 => const Color(0xFFFFB300),
       _ => null,
     };
-    final double starRatio =
-        topStars > 0 ? (user.stars / topStars).clamp(0.0, 1.0).toDouble() : 0.0;
+    final double starRatio = user.starCompletionProgress;
+    final int starPercent = user.starCompletionPercentage;
     final Color accent = isMe
         ? (hasClimbed ? const Color(0xFF00E676) : const Color(0xFF00E5FF))
         : (medalColor ?? const Color(0xFF4FC3F7));
@@ -1115,9 +1125,9 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                     Flexible(
                       flex: 0,
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 74),
+                        constraints: const BoxConstraints(maxWidth: 42),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(6),
@@ -1144,8 +1154,8 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    // Progress relative to the #1 player's stars
+                    const SizedBox(width: 4),
+                    // Earned star percentage across completed levels
                     Expanded(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(3),
@@ -1167,7 +1177,25 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      flex: 0,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 28),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '$starPercent%',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: accent.withValues(alpha: 0.95),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -1258,6 +1286,14 @@ class _LeaderboardViewState extends State<LeaderboardView> {
       final rank = controller.currentUserRank.value;
       final stars = controller.userTotalStars.value;
       final unlockedLevel = controller.userLevel.value;
+      final completedLevels = controller.userCompletedLevels.value > 0
+          ? controller.userCompletedLevels.value
+          : controller.storage.completedLevelsCount;
+      final maxCompletedStars = completedLevels * 3;
+      final double starProgress = maxCompletedStars > 0
+          ? (stars / maxCompletedStars).clamp(0.0, 1.0)
+          : 0.0;
+      final int starPercent = (starProgress * 100).round();
       final gap = controller.starsToNextRank.value;
       final myName = controller.storage.getOrCreateUserName();
       final myPhotoUrl = controller.storage.userPhotoUrl.value;
@@ -1439,10 +1475,10 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                   const SizedBox(height: 2),
                   Text(
                     rank == 1
-                        ? 'Lv $unlockedLevel • 👑 You rule the world!'
+                        ? 'Lv $unlockedLevel • $starPercent% • 👑 Global #1'
                         : (rank > 1 && gap > 0)
-                            ? 'Lv $unlockedLevel • ⭐ $gap more to reach #${rank - 1}'
-                            : 'Lv $unlockedLevel • Global Rank',
+                            ? 'Lv $unlockedLevel • $starPercent% • ⭐ $gap to #${rank - 1}'
+                            : 'Lv $unlockedLevel • $starPercent% Stars',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1450,7 +1486,29 @@ class _LeaderboardViewState extends State<LeaderboardView> {
                       fontWeight: FontWeight.w600,
                       color: rank == 1
                           ? const Color(0xFFFFD700).withValues(alpha: 0.9)
-                          : Colors.white.withValues(alpha: 0.7),
+                          : Colors.white.withValues(alpha: 0.75),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: Stack(
+                      children: [
+                        Container(height: 3.5, color: Colors.white.withValues(alpha: 0.1)),
+                        FractionallySizedBox(
+                          widthFactor: starProgress,
+                          child: Container(
+                            height: 3.5,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: controller.hasRankClimbed.value
+                                    ? [const Color(0xFF00E676), const Color(0xFF00E5FF)]
+                                    : [const Color(0xFF00E5FF), const Color(0xFF2979FF)],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

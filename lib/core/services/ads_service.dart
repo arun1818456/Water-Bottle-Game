@@ -77,7 +77,10 @@ class AdsService extends GetxService with WidgetsBindingObserver {
   static const Duration _gameBannerRefreshInterval = Duration(seconds: 55);
 
   /// Periodic watchdog interval while the Game Screen banner is mounted.
-  static const Duration _gameBannerWatchdogInterval = Duration(seconds: 25);
+  static const Duration _gameBannerWatchdogInterval = Duration(seconds: 15);
+
+  /// Maximum time a single banner load may stay in-flight before being considered stalled.
+  static const Duration _bannerLoadTimeout = Duration(seconds: 20);
 
   // --- State ---
   bool _isDisposed = false;
@@ -245,7 +248,6 @@ class AdsService extends GetxService with WidgetsBindingObserver {
         ConsentInformation.instance.requestConsentInfoUpdate(
           params,
           () async {
-            _consentChecked = true;
             try {
               if (await ConsentInformation.instance.isConsentFormAvailable()) {
                 await ConsentForm.loadAndShowConsentFormIfRequired((formError) {
@@ -255,6 +257,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
                 });
               }
               _canRequestAds = await ConsentInformation.instance.canRequestAds();
+              _consentChecked = true;
             } catch (e) {
               debugPrint('AdsService: Consent form exception: $e');
               try {
@@ -356,6 +359,31 @@ class AdsService extends GetxService with WidgetsBindingObserver {
   void ensureGameBannerLoaded({bool forceRefresh = false}) =>
       _ensureSlotBannerLoaded(_gameBanner, gameBannerAdUnitId, forceRefresh: forceRefresh);
 
+  void _disposeBannerAfterFrame(BannerAd banner) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        try {
+          banner.dispose();
+        } catch (_) {}
+      });
+    });
+  }
+
+  void _resetStuckBannerLoad(_BannerSlotState slot) {
+    slot.isLoading = false;
+    slot.loadingStartedAt = null;
+    final stalledPending = slot.pendingAd;
+    if (stalledPending != null) {
+      slot.pendingAd = null;
+      stalledPending.dispose();
+    }
+    if (!slot.isLoaded.value && slot.ad != null) {
+      final stalledAd = slot.ad!;
+      slot.ad = null;
+      stalledAd.dispose();
+    }
+  }
+
   void _ensureSlotBannerLoaded(
     _BannerSlotState slot,
     String adUnitId, {
@@ -374,18 +402,48 @@ class AdsService extends GetxService with WidgetsBindingObserver {
       return;
     }
 
+    // Recover automatically if a previous load hung without firing any SDK callback.
+    if (slot.isLoading &&
+        slot.loadingStartedAt != null &&
+        DateTime.now().difference(slot.loadingStartedAt!) >= _bannerLoadTimeout) {
+      debugPrint('AdsService: ${slot.name} Banner load timed out, resetting.');
+      _resetStuckBannerLoad(slot);
+    }
+
     if (slot.isLoaded.value && slot.ad != null) {
       final isStale = slot.continuousOnScreen &&
           slot.loadedAt != null &&
           DateTime.now().difference(slot.loadedAt!) >= _gameBannerRefreshInterval;
-      if ((forceRefresh || isStale) && !slot.isLoading) {
-        _loadBanner(slot, adUnitId, forceReplace: true, resetRetries: true);
+      if (!forceRefresh && !isStale) return;
+      if (slot.isLoading) return;
+      if (!forceRefresh &&
+          slot.nextAttemptAt != null &&
+          DateTime.now().isBefore(slot.nextAttemptAt!)) {
+        return;
       }
+      _loadBanner(
+        slot,
+        adUnitId,
+        forceReplace: true,
+        resetRetries: forceRefresh,
+      );
       return;
     }
 
-    // Banner is not currently loaded: clear any paused cooldown and fetch immediately.
-    _loadBanner(slot, adUnitId, resetRetries: true);
+    if (slot.isLoading) return;
+    if (!forceRefresh &&
+        slot.nextAttemptAt != null &&
+        DateTime.now().isBefore(slot.nextAttemptAt!) &&
+        (slot.retryTimer?.isActive ?? false)) {
+      return;
+    }
+
+    // Banner is not currently loaded: fetch immediately.
+    _loadBanner(
+      slot,
+      adUnitId,
+      resetRetries: forceRefresh || !(slot.retryTimer?.isActive ?? false),
+    );
   }
 
   void _loadBanner(
@@ -398,7 +456,14 @@ class AdsService extends GetxService with WidgetsBindingObserver {
     if (_isDisposed || slot.isDisposed || !_isInitialized || !_canRequestAds || adUnitId.isEmpty) {
       return;
     }
-    if (slot.isLoading) return;
+    if (slot.isLoading) {
+      if (slot.loadingStartedAt != null &&
+          DateTime.now().difference(slot.loadingStartedAt!) >= _bannerLoadTimeout) {
+        _resetStuckBannerLoad(slot);
+      } else {
+        return;
+      }
+    }
 
     final hasVisibleAd = slot.isLoaded.value && slot.ad != null;
     if (hasVisibleAd && !forceReplace) return;
@@ -421,6 +486,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
     }
 
     slot.isLoading = true;
+    slot.loadingStartedAt = DateTime.now();
     slot.retryTimer?.cancel();
     slot.retryTimer = null;
 
@@ -438,74 +504,96 @@ class AdsService extends GetxService with WidgetsBindingObserver {
       request: const AdRequest(),
       listener: BannerAdListener(
         onAdLoaded: (ad) {
-          if (_isDisposed || slot.isDisposed) {
+          if (_isDisposed ||
+              slot.isDisposed ||
+              (!identical(slot.ad, ad) && !identical(slot.pendingAd, ad))) {
             ad.dispose();
             return;
           }
           debugPrint('AdsService: ${slot.name} Banner loaded.');
           final loadedBanner = ad as BannerAd;
+          final wasPending = identical(slot.pendingAd, loadedBanner);
           final previousAd = identical(slot.ad, loadedBanner) ? null : slot.ad;
-          if (identical(slot.pendingAd, loadedBanner)) {
+          if (wasPending) {
             slot.pendingAd = null;
           }
           slot.ad = loadedBanner;
           slot.loadedAt = DateTime.now();
-          slot.isLoading = false;
+          if (wasPending || slot.pendingAd == null) {
+            slot.isLoading = false;
+            slot.loadingStartedAt = null;
+          }
           slot.retryAttempts = 0;
           slot.nextAttemptAt = null;
+          slot.retryTimer?.cancel();
+          slot.retryTimer = null;
           slot.wasOpened = false;
           slot.isLoaded.value = true;
           slot.version.value++;
 
           if (previousAd != null) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              previousAd.dispose();
-            });
+            _disposeBannerAfterFrame(previousAd);
           }
         },
         onAdFailedToLoad: (ad, error) {
           debugPrint('AdsService: ${slot.name} Banner failed: ${error.message} (Code: ${error.code})');
-          if (_isDisposed || slot.isDisposed) {
+          if (_isDisposed ||
+              slot.isDisposed ||
+              (!identical(slot.ad, ad) && !identical(slot.pendingAd, ad))) {
             ad.dispose();
             return;
           }
-          slot.isLoading = false;
 
           if (identical(slot.pendingAd, ad)) {
             slot.pendingAd = null;
+            slot.isLoading = false;
+            slot.loadingStartedAt = null;
             ad.dispose();
-            _scheduleBannerRetry(slot, adUnitId, forceReplace: true);
+            _scheduleBannerRetry(
+              slot,
+              adUnitId,
+              forceReplace: slot.isLoaded.value && slot.ad != null,
+            );
             return;
           }
 
           // If an already-visible banner fails an internal AdMob auto-refresh, keep the
           // existing banner on screen and schedule a fresh replacement instead of hiding it.
           if (identical(slot.ad, ad) && slot.isLoaded.value) {
-            _scheduleBannerRetry(slot, adUnitId, forceReplace: true);
+            if (slot.pendingAd == null) {
+              slot.isLoading = false;
+              slot.loadingStartedAt = null;
+              _scheduleBannerRetry(slot, adUnitId, forceReplace: true);
+            }
             return;
           }
 
+          slot.isLoading = false;
+          slot.loadingStartedAt = null;
           ad.dispose();
           if (identical(slot.ad, ad)) slot.ad = null;
           slot.isLoaded.value = false;
+          slot.version.value++;
           _scheduleBannerRetry(slot, adUnitId, forceReplace: false);
         },
         onAdOpened: (ad) {
-          slot.wasOpened = true;
+          if (identical(slot.ad, ad)) {
+            slot.wasOpened = true;
+          }
         },
         onAdClosed: (ad) {
           debugPrint('AdsService: ${slot.name} Banner closed, loading fresh ad.');
-          if (_isDisposed || slot.isDisposed) return;
+          if (_isDisposed || slot.isDisposed || !identical(slot.ad, ad)) return;
           slot.wasOpened = false;
-          if (identical(slot.ad, ad)) {
-            slot.ad = null;
-            slot.isLoaded.value = false;
-            slot.version.value++;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              ad.dispose();
-            });
+          slot.ad = null;
+          slot.isLoaded.value = false;
+          slot.version.value++;
+          _disposeBannerAfterFrame(ad as BannerAd);
+          if (slot.pendingAd == null) {
+            slot.isLoading = false;
+            slot.loadingStartedAt = null;
+            _loadBanner(slot, adUnitId, resetRetries: true);
           }
-          _loadBanner(slot, adUnitId, resetRetries: true);
         },
       ),
     );
@@ -548,8 +636,12 @@ class AdsService extends GetxService with WidgetsBindingObserver {
 
   void _onGameBannerMounted() {
     if (_isDisposed || _gameBanner.isDisposed) return;
-    final hadMountedBefore = _gameBanner.hadMountedView;
-    ensureGameBannerLoaded(forceRefresh: hadMountedBefore);
+    final isFreshPreloaded = _gameBanner.isLoaded.value &&
+        _gameBanner.ad != null &&
+        _gameBanner.loadedAt != null &&
+        DateTime.now().difference(_gameBanner.loadedAt!) < const Duration(seconds: 15);
+    final shouldForce = _gameBanner.hadMountedView && !isFreshPreloaded;
+    ensureGameBannerLoaded(forceRefresh: shouldForce);
 
     if (!kIsWeb && (Platform.isAndroid || Platform.isIOS) && !Get.testMode) {
       _gameBanner.refreshTimer ??= Timer.periodic(_gameBannerWatchdogInterval, (_) {
@@ -573,7 +665,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
         _gameBanner.ad = null;
         _gameBanner.isLoaded.value = false;
         _gameBanner.version.value++;
-        oldAd.dispose();
+        _disposeBannerAfterFrame(oldAd);
       }
       ensureGameBannerLoaded();
     });
@@ -721,6 +813,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
       debugPrint('AdsService: Error presenting interstitial ad: $e');
       ad.dispose();
       _isShowingFullScreenAd = false;
+      _loadInterstitialAd();
       finish();
     }
   }
@@ -1050,6 +1143,7 @@ class _BannerSlotState {
   final RxBool isLoaded = false.obs;
   final RxInt version = 0.obs;
   bool isLoading = false;
+  DateTime? loadingStartedAt;
   int retryAttempts = 0;
   DateTime? nextAttemptAt;
   DateTime? loadedAt;
@@ -1078,6 +1172,7 @@ class _BannerSlotState {
     ad = null;
     isLoaded.value = false;
     isLoading = false;
+    loadingStartedAt = null;
   }
 }
 

@@ -727,6 +727,31 @@ class StorageService extends GetxService {
     return sum;
   }
 
+  /// Distinct completed levels count used for star-mastery percentage.
+  int get completedLevelsCount {
+    if (levelStars.isNotEmpty) {
+      return levelStars.length;
+    }
+    final earned = totalStarsCollected;
+    if (earned <= 0) return 0;
+    final byUnlocked = unlockedLevel.value > 1 ? unlockedLevel.value - 1 : 0;
+    final byStars = (earned / 3).ceil();
+    return byUnlocked > byStars ? byUnlocked : byStars;
+  }
+
+  /// Maximum stars possible across all completed levels (3 stars per completed level).
+  int get maxStarsForCompletedLevels => completedLevelsCount * 3;
+
+  /// Ratio (0.0..1.0) of earned stars vs maximum possible stars for completed levels.
+  double get starCompletionProgress {
+    final maxStars = maxStarsForCompletedLevels;
+    if (maxStars <= 0) return 0.0;
+    return (totalStarsCollected / maxStars).clamp(0.0, 1.0);
+  }
+
+  /// Whole percentage (0..100) of earned stars across completed levels.
+  int get starCompletionPercentage => (starCompletionProgress * 100).round();
+
   // --- Economy Methods ---
 
   Future<void> addCoins(int amount) async {
@@ -1246,6 +1271,7 @@ class StorageService extends GetxService {
               'countryFlag': u.countryFlag,
               'stars': u.stars,
               'level': u.level,
+              'completedLevels': u.completedLevels,
               'isCurrentUser': u.isCurrentUser,
               'frameType': u.frameType,
               'badgeType': u.badgeType,
@@ -1282,6 +1308,7 @@ class StorageService extends GetxService {
             countryFlag: (item['countryFlag'] as String?) ?? '🌍',
             stars: (item['stars'] as int?) ?? 0,
             level: (item['level'] as int?) ?? 1,
+            completedLevels: item['completedLevels'] as int?,
             isCurrentUser: false,
             frameType: (item['frameType'] as String?) ?? 'classic',
             badgeType: (item['badgeType'] as String?) ?? 'none',
@@ -1308,6 +1335,7 @@ class StorageService extends GetxService {
           countryFlag: myFlag,
           stars: myStars,
           level: myLevel,
+          completedLevels: completedLevelsCount,
           isCurrentUser: true,
           frameType: equippedLeaderboardFrame.value,
           badgeType: equippedLeaderboardBadge.value,
@@ -1334,6 +1362,7 @@ class StorageService extends GetxService {
           countryFlag: u.countryFlag,
           stars: u.stars,
           level: u.level,
+          completedLevels: u.completedLevels,
           isCurrentUser: u.isCurrentUser,
           frameType: u.frameType,
           badgeType: u.badgeType,
