@@ -2,11 +2,13 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/bottle.dart';
+import 'bottle_shape_geometry.dart';
 
-/// High-fidelity CustomPainter rendering water bottle, fluid layers, meniscus waves, and skin styling
+/// High-fidelity CustomPainter rendering water bottle, fluid layers, meniscus waves, shape, and skin styling
 class BottlePainter extends CustomPainter {
   final Bottle bottle;
-  final String skinType; // 'glass', 'neon', 'crystal', 'gold', 'dark'
+  final String skinType;
+  final String shapeType;
   final bool isSelected;
   final bool isHintSource;
   final bool isHintTarget;
@@ -20,6 +22,7 @@ class BottlePainter extends CustomPainter {
   BottlePainter({
     required this.bottle,
     this.skinType = 'glass',
+    this.shapeType = 'classic',
     this.isSelected = false,
     this.isHintSource = false,
     this.isHintTarget = false,
@@ -40,58 +43,45 @@ class BottlePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width;
     final h = size.height;
 
-    // Draw Hint Glow or Selection Glow behind bottle (hidden while pouring)
-    if ((isHintSource || isHintTarget || isSelected) && !isPouringThisBottle) {
-      final glowPaint = Paint()
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14);
+    // Build selected bottle silhouette path: neck + shoulder + body + base
+    final shapeSpec = BottleShapeGeometry.build(
+      size: size,
+      shapeType: shapeType,
+      isTallMulticolor: bottle.isTallMulticolor,
+    );
+    final bottlePath = shapeSpec.path;
+    final neckWidth = shapeSpec.neckWidth;
+    final neckHeight = shapeSpec.neckHeight;
+    final lipHeight = shapeSpec.lipHeight;
+    final lipWidth = shapeSpec.lipWidth;
+    final bodyTop = shapeSpec.bodyTop;
 
+    // Draw Hint Glow or Selection Glow hugging the bottle shape (hidden while pouring)
+    if ((isHintSource || isHintTarget || isSelected) && !isPouringThisBottle) {
+      final Color glowColor;
       if (isHintSource) {
-        glowPaint.color = AppColors.accentAmber.withAlpha(180);
+        glowColor = AppColors.accentAmber.withAlpha(190);
       } else if (isHintTarget) {
-        glowPaint.color = AppColors.accentNeonGreen.withAlpha(180);
+        glowColor = AppColors.accentNeonGreen.withAlpha(190);
       } else {
-        glowPaint.color = AppColors.primaryCyan.withAlpha(160);
+        glowColor = AppColors.primaryCyan.withAlpha(175);
       }
 
-      final glowRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(-4, -4, w + 8, h + 8),
-        const Radius.circular(24),
-      );
-      canvas.drawRRect(glowRect, glowPaint);
+      final glowFillPaint = Paint()
+        ..color = glowColor
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14);
+      canvas.drawPath(bottlePath, glowFillPaint);
+
+      final glowStrokePaint = Paint()
+        ..color = glowColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 7.0
+        ..strokeJoin = StrokeJoin.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
+      canvas.drawPath(bottlePath, glowStrokePaint);
     }
-
-    // Define bottle shape path: neck + shoulder + body + rounded bottom
-    final neckWidth = w * 0.44;
-    final neckHeight = bottle.isTallMulticolor ? 20.0 : h * 0.12;
-    final lipHeight = bottle.isTallMulticolor ? 6.0 : h * 0.035;
-    final lipWidth = w * 0.56;
-    final bodyTop = bottle.isTallMulticolor ? 34.0 : (neckHeight + h * 0.06);
-    final cornerRadius = bottle.isTallMulticolor ? w * 0.24 : w * 0.28;
-
-    final bottlePath = Path();
-
-    // Lip top left
-    bottlePath.moveTo((w - lipWidth) / 2, lipHeight);
-    // Neck left
-    bottlePath.lineTo((w - neckWidth) / 2, neckHeight);
-    // Shoulder left curve to body
-    bottlePath.quadraticBezierTo(0, neckHeight + (bodyTop - neckHeight) * 0.5, 0, bodyTop);
-    // Body left down to bottom-left corner
-    bottlePath.lineTo(0, h - cornerRadius);
-    // Bottom curved base
-    bottlePath.quadraticBezierTo(0, h, cornerRadius, h);
-    bottlePath.lineTo(w - cornerRadius, h);
-    bottlePath.quadraticBezierTo(w, h, w, h - cornerRadius);
-    // Body right up
-    bottlePath.lineTo(w, bodyTop);
-    // Shoulder right curve to neck
-    bottlePath.quadraticBezierTo(w, neckHeight + (bodyTop - neckHeight) * 0.5, (w + neckWidth) / 2, neckHeight);
-    // Neck right
-    bottlePath.lineTo((w + lipWidth) / 2, lipHeight);
-    bottlePath.close();
 
     // Subtle magical liquid rim glow behind filled bottles
     if (!isPouringThisBottle && bottle.isNotEmpty) {
@@ -121,8 +111,8 @@ class BottlePainter extends CustomPainter {
     // 3. Draw Skin Specific Overlays (Crystal facets, Gold shimmer, etc.)
     _drawSkinOverlays(canvas, size);
 
-    // 4. Draw Glass Highlight / Reflection Arc
-    _drawGlassReflections(canvas, size, bodyTop);
+    // 4. Draw Glass Highlight / Reflection Arc (follows any bottle shape)
+    _drawGlassReflections(canvas, size, bodyTop, bottlePath);
 
     canvas.restore();
 
@@ -145,6 +135,13 @@ class BottlePainter extends CustomPainter {
       case 'diamond':
         bgPaint.color = const Color(0x26B2FEFA);
         break;
+      case 'emerald':
+        bgPaint.shader = const LinearGradient(
+          colors: [Color(0x2A064E3B), Color(0x3410B981), Color(0x2A065F46)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+        break;
       case 'galaxy':
         bgPaint.shader = const LinearGradient(
           colors: [Color(0x381A0B3B), Color(0x284A148C), Color(0x380D0620)],
@@ -152,11 +149,25 @@ class BottlePainter extends CustomPainter {
           end: Alignment.bottomCenter,
         ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
         break;
+      case 'aurora':
+        bgPaint.shader = const LinearGradient(
+          colors: [Color(0x2E00E5FF), Color(0x2869F0AE), Color(0x2EB388FF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+        break;
       case 'lava':
         bgPaint.shader = const LinearGradient(
           colors: [Color(0x22260804), Color(0x30BF360C), Color(0x40FF6D00)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+        break;
+      case 'roseGold':
+        bgPaint.shader = const LinearGradient(
+          colors: [Color(0x2CF48FB1), Color(0x24FFCCBC), Color(0x2CCE93D8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
         break;
       case 'cyber':
@@ -882,6 +893,80 @@ class BottlePainter extends CustomPainter {
           sparkPaint,
         );
       }
+    } else if (skinType == 'emerald') {
+      final jadeGlow = Paint()
+        ..color = const Color(0x4434D399)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+      canvas.drawCircle(Offset(size.width * 0.5, size.height * 0.55), 14, jadeGlow);
+
+      final filigreePaint = Paint()
+        ..color = const Color(0x88FBBF24)
+        ..strokeWidth = 1.0
+        ..style = PaintingStyle.stroke;
+      canvas.drawLine(
+        Offset(size.width * 0.5, size.height * 0.24),
+        Offset(size.width * 0.26, size.height * 0.52),
+        filigreePaint,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.5, size.height * 0.24),
+        Offset(size.width * 0.74, size.height * 0.52),
+        filigreePaint,
+      );
+      _drawStarGlint(
+        canvas,
+        Offset(size.width * 0.5, size.height * 0.24),
+        4.2,
+        const Color(0xDDFDE68A),
+      );
+    } else if (skinType == 'aurora') {
+      final waveGlow = Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0x5500E5FF), Color(0x5569F0AE), Color(0x55B388FF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.0
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+      final ribbon = Path()
+        ..moveTo(0, size.height * 0.36 + sin(wavePhase) * 3)
+        ..quadraticBezierTo(
+          size.width * 0.5,
+          size.height * 0.50 + cos(wavePhase) * 4,
+          size.width,
+          size.height * 0.68 + sin(wavePhase) * 3,
+        );
+      canvas.drawPath(ribbon, waveGlow);
+      _drawStarGlint(
+        canvas,
+        Offset(size.width * 0.30, size.height * 0.32),
+        3.8,
+        const Color(0xDDE0FFFF),
+      );
+      _drawStarGlint(
+        canvas,
+        Offset(size.width * 0.72, size.height * 0.70),
+        3.2,
+        const Color(0xDDD1C4E9),
+      );
+    } else if (skinType == 'roseGold') {
+      final pearlGlow = Paint()
+        ..color = const Color(0x44F8BBD0)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+      canvas.drawCircle(Offset(size.width * 0.45, size.height * 0.42), 13, pearlGlow);
+      _drawStarGlint(
+        canvas,
+        Offset(size.width * 0.70, size.height * 0.30),
+        4.4,
+        const Color(0xEEFFF0F5),
+      );
+      _drawStarGlint(
+        canvas,
+        Offset(size.width * 0.28, size.height * 0.74),
+        3.2,
+        const Color(0xDDFFCDD2),
+      );
     } else if (skinType == 'cyber') {
       // Dual-neon holographic circuit traces
       final tracePaint = Paint()
@@ -910,9 +995,42 @@ class BottlePainter extends CustomPainter {
     }
   }
 
-  void _drawGlassReflections(Canvas canvas, Size size, double bodyTop) {
+  void _drawGlassReflections(
+    Canvas canvas,
+    Size size,
+    double bodyTop,
+    Path bottlePath,
+  ) {
     final w = size.width;
     final h = size.height;
+
+    // 0. Shape-hugging inner glass wall thickness glint (works for every silhouette)
+    canvas.drawPath(
+      bottlePath,
+      Paint()
+        ..color = Colors.white.withAlpha(42)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5.0
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    // 0b. Crisp facet bevel lines for geometric diamond & hexagon shapes
+    if (shapeType == 'diamond' || shapeType == 'hexagon') {
+      final bevelPaint = Paint()
+        ..color = Colors.white.withAlpha(52)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0;
+      canvas.drawLine(
+        Offset(w * 0.28, bodyTop),
+        Offset(w * 0.28, h - 8),
+        bevelPaint,
+      );
+      canvas.drawLine(
+        Offset(w * 0.72, bodyTop),
+        Offset(w * 0.72, h - 8),
+        bevelPaint,
+      );
+    }
 
     // 1. Primary left vertical glossy glass highlight stripe
     final highlightPaint = Paint()
@@ -959,8 +1077,8 @@ class BottlePainter extends CustomPainter {
 
     // 4. Curved bottom thick glass base sheen
     final baseArc = Path()
-      ..moveTo(w * 0.20, h - 5.5)
-      ..quadraticBezierTo(w * 0.50, h - 1.5, w * 0.80, h - 5.5);
+      ..moveTo(w * 0.22, h - 5.5)
+      ..quadraticBezierTo(w * 0.50, h - 1.5, w * 0.78, h - 5.5);
     canvas.drawPath(
       baseArc,
       Paint()
@@ -1005,13 +1123,25 @@ class BottlePainter extends CustomPainter {
         borderColor = const Color(0xFFB2FEFA);
         borderWidth = 2.9;
         break;
+      case 'emerald':
+        borderColor = const Color(0xFF34D399);
+        borderWidth = 2.8;
+        break;
       case 'galaxy':
         borderColor = const Color(0xFFCE93D8);
         borderWidth = 2.8;
         break;
+      case 'aurora':
+        borderColor = const Color(0xFF84FFFF);
+        borderWidth = 2.9;
+        break;
       case 'lava':
         borderColor = const Color(0xFFFF7043);
         borderWidth = 2.9;
+        break;
+      case 'roseGold':
+        borderColor = const Color(0xFFF48FB1);
+        borderWidth = 2.8;
         break;
       case 'cyber':
         borderColor = const Color(0xFF00FFCC);
@@ -1025,7 +1155,10 @@ class BottlePainter extends CustomPainter {
     }
 
     // Subtle thick inner glass wall highlight for 3D glass look
-    if (skinType == 'glass' || skinType == 'crystal' || skinType == 'diamond') {
+    if (skinType == 'glass' ||
+        skinType == 'crystal' ||
+        skinType == 'diamond' ||
+        skinType == 'aurora') {
       final innerWallPaint = Paint()
         ..color = Colors.white.withAlpha(65)
         ..strokeWidth = 4.6
@@ -1060,11 +1193,20 @@ class BottlePainter extends CustomPainter {
       case 'diamond':
         lipColor = const Color(0xFFE0FFFF);
         break;
+      case 'emerald':
+        lipColor = const Color(0xFFFBBF24);
+        break;
       case 'galaxy':
         lipColor = const Color(0xFFE040FB);
         break;
+      case 'aurora':
+        lipColor = const Color(0xFFB388FF);
+        break;
       case 'lava':
         lipColor = const Color(0xFFFFAB40);
+        break;
+      case 'roseGold':
+        lipColor = const Color(0xFFFFCDD2);
         break;
       case 'cyber':
         lipColor = const Color(0xFF00FFCC);
@@ -1103,6 +1245,7 @@ class BottlePainter extends CustomPainter {
   bool shouldRepaint(covariant BottlePainter oldDelegate) {
     return oldDelegate.bottle != bottle ||
         oldDelegate.skinType != skinType ||
+        oldDelegate.shapeType != shapeType ||
         oldDelegate.isSelected != isSelected ||
         oldDelegate.isHintSource != isHintSource ||
         oldDelegate.isHintTarget != isHintTarget ||

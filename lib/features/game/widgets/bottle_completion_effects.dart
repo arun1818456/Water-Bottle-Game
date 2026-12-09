@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import 'bottle_shape_geometry.dart';
 
 /// Single sparkle particle for bottle completion explosion
 class BottleSparkleParticle {
@@ -130,6 +131,8 @@ class BottleSparklesHelper {
 /// Custom painter rendering animated bottle cap, sparkle burst, and ambient magical stars
 class BottleCompletionPainter extends CustomPainter {
   final String skinType;
+  final String shapeType;
+  final bool isTallMulticolor;
   final String effectStyle;
   final double capProgress; // 0.0 (hidden above) -> 1.0 (firmly capped)
   final double burstProgress; // 0.0 -> 1.0 (sparkle explosion)
@@ -139,6 +142,8 @@ class BottleCompletionPainter extends CustomPainter {
 
   BottleCompletionPainter({
     required this.skinType,
+    this.shapeType = 'classic',
+    this.isTallMulticolor = false,
     this.effectStyle = 'classic',
     required this.capProgress,
     required this.burstProgress,
@@ -169,8 +174,13 @@ class BottleCompletionPainter extends CustomPainter {
 
   void _drawAnimatedCap(Canvas canvas, Size size) {
     final w = size.width;
-    final neckWidth = w * 0.44;
-    final lipWidth = w * 0.54;
+    final shapeSpec = BottleShapeGeometry.build(
+      size: size,
+      shapeType: shapeType,
+      isTallMulticolor: isTallMulticolor,
+    );
+    final neckWidth = shapeSpec.neckWidth;
+    final lipWidth = shapeSpec.lipWidth - 1.0;
 
     // Cap dimensions
     final capHeadWidth = lipWidth + 4.0;
@@ -394,6 +404,54 @@ class BottleCompletionPainter extends CustomPainter {
       ).createShader(headRect.outerRect);
       plugPaint.color = const Color(0xFFBF360C).withAlpha(alpha255);
       strokePaint.color = const Color(0xFFFFCC80).withAlpha(alpha255);
+      canvas.drawRRect(plugRect, plugPaint);
+      canvas.drawRRect(headRect, headPaint);
+      canvas.drawRRect(headRect, strokePaint);
+
+    } else if (skinType == 'emerald') {
+      headPaint.shader = LinearGradient(
+        colors: [
+          const Color(0xFF6EE7B7).withAlpha(alpha255),
+          const Color(0xFF059669).withAlpha(alpha255),
+          const Color(0xFF064E3B).withAlpha(alpha255),
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(headRect.outerRect);
+      plugPaint.color = const Color(0xFF047857).withAlpha(alpha255);
+      strokePaint.color = const Color(0xFFFBBF24).withAlpha(alpha255);
+      canvas.drawRRect(plugRect, plugPaint);
+      canvas.drawRRect(headRect, headPaint);
+      canvas.drawRRect(headRect, strokePaint);
+
+    } else if (skinType == 'aurora') {
+      headPaint.shader = LinearGradient(
+        colors: [
+          const Color(0xFF84FFFF).withAlpha(alpha255),
+          const Color(0xFF69F0AE).withAlpha(alpha255),
+          const Color(0xFFB388FF).withAlpha(alpha255),
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(headRect.outerRect);
+      plugPaint.color = const Color(0xFF00838F).withAlpha(alpha255);
+      strokePaint.color = const Color(0xFFE0FFFF).withAlpha(alpha255);
+      canvas.drawRRect(plugRect, plugPaint);
+      canvas.drawRRect(headRect, headPaint);
+      canvas.drawRRect(headRect, strokePaint);
+
+    } else if (skinType == 'roseGold') {
+      headPaint.shader = LinearGradient(
+        colors: [
+          const Color(0xFFFFEBEE).withAlpha(alpha255),
+          const Color(0xFFF48FB1).withAlpha(alpha255),
+          const Color(0xFFC2185B).withAlpha(alpha255),
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(headRect.outerRect);
+      plugPaint.color = const Color(0xFFAD1457).withAlpha(alpha255);
+      strokePaint.color = const Color(0xFFFFCDD2).withAlpha(alpha255);
       canvas.drawRRect(plugRect, plugPaint);
       canvas.drawRRect(headRect, headPaint);
       canvas.drawRRect(headRect, strokePaint);
@@ -688,11 +746,15 @@ class BottleCompletionPainter extends CustomPainter {
 
     if (!hasActiveEffects && !oldHasActive) {
       return oldDelegate.skinType != skinType ||
+          oldDelegate.shapeType != shapeType ||
+          oldDelegate.isTallMulticolor != isTallMulticolor ||
           oldDelegate.effectStyle != effectStyle ||
           oldDelegate.liquidColorId != liquidColorId;
     }
 
     return oldDelegate.skinType != skinType ||
+        oldDelegate.shapeType != shapeType ||
+        oldDelegate.isTallMulticolor != isTallMulticolor ||
         oldDelegate.effectStyle != effectStyle ||
         oldDelegate.capProgress != capProgress ||
         oldDelegate.burstProgress != burstProgress ||

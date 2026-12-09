@@ -6,7 +6,7 @@ import '../../core/services/storage_service.dart';
 
 class ShopController extends GetxController {
   final storage = StorageService.to;
-  final RxInt selectedTab = 0.obs; // 0 = Bottles, 1 = Backgrounds, 2 = Boosters, 3 = Effects
+  final RxInt selectedTab = 0.obs; // 0 = Skins, 1 = Shapes, 2 = Backgrounds, 3 = Boosters, 4 = Effects
 
   void selectTab(int index) {
     AudioService.to.playButtonClick();
@@ -34,6 +34,45 @@ class ShopController extends GetxController {
         Get.snackbar(
           'Unlocked!',
           'You unlocked ${skin.title}!',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.black87,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 2),
+        );
+      } else {
+        Get.snackbar(
+          'Not Enough Coins',
+          'Complete more levels to earn coins!',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.withAlpha(200),
+          colorText: Colors.white,
+          duration: const Duration(seconds: 2),
+        );
+      }
+    }
+  }
+
+  Future<void> onBottleShapeAction(BottleShapeType shape) async {
+    AudioService.to.playButtonClick();
+
+    final isUnlocked = storage.unlockedBottleShapes.contains(shape.name);
+    if (isUnlocked) {
+      await storage.equipBottleShape(shape.name);
+      Get.snackbar(
+        'Equipped!',
+        '${shape.title} shape is now active.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.black87,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 2),
+      );
+    } else {
+      final success = await storage.buyAndUnlockBottleShape(shape);
+      if (success) {
+        AudioService.to.playWinSound();
+        Get.snackbar(
+          'Unlocked!',
+          'You unlocked ${shape.title} shape!',
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: Colors.black87,
           colorText: Colors.white,

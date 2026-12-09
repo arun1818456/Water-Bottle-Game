@@ -229,6 +229,8 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
         'levelStars': storage.levelStars.map((k, v) => MapEntry(k.toString(), v)),
         'unlockedBottleSkins': storage.unlockedBottleSkins.toList(),
         'equippedBottleSkin': storage.equippedBottleSkin.value,
+        'unlockedBottleShapes': storage.unlockedBottleShapes.toList(),
+        'equippedBottleShape': storage.equippedBottleShape.value,
         'unlockedBackgrounds': storage.unlockedBackgrounds.toList(),
         'equippedBackground': storage.equippedBackground.value,
         'unlockedEffectStyles': storage.unlockedEffectStyles.toList(),

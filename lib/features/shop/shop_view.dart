@@ -11,8 +11,12 @@ import '../../core/widgets/free_coins_dialog.dart';
 import '../../core/widgets/pressable_scale.dart';
 import '../game/models/bottle.dart';
 import '../game/widgets/bottle_painter.dart';
+import '../game/widgets/candy_land_scene_backdrop.dart';
+import '../game/widgets/cozy_studio_scene_backdrop.dart';
 import '../game/widgets/ice_ocean_scene_backdrop.dart';
+import '../game/widgets/sakura_night_scene_backdrop.dart';
 import '../game/widgets/underwater_scene_backdrop.dart';
+import '../game/widgets/waterfall_valley_scene_backdrop.dart';
 import 'shop_controller.dart';
 
 /// Clean, organized Cosmetic & Booster Shop View.
@@ -66,10 +70,13 @@ class _ShopViewState extends State<ShopView> {
               final coins = controller.storage.coins.value;
               final selectedTab = controller.selectedTab.value;
               final equippedBottle = controller.storage.equippedBottleSkin.value;
+              final equippedShape = controller.storage.equippedBottleShape.value;
               final equippedBg = controller.storage.equippedBackground.value;
               final equippedEffect = controller.storage.equippedEffectStyle.value;
               final unlockedBottles =
                   controller.storage.unlockedBottleSkins.toList();
+              final unlockedShapes =
+                  controller.storage.unlockedBottleShapes.toList();
               final unlockedBgs =
                   controller.storage.unlockedBackgrounds.toList();
               final unlockedEffects =
@@ -90,15 +97,23 @@ class _ShopViewState extends State<ShopView> {
                           controller,
                           coins: coins,
                           equippedBottle: equippedBottle,
+                          equippedShape: equippedShape,
                           unlockedBottles: unlockedBottles,
                         ),
-                      1 => _buildBackgroundsTab(
+                      1 => _buildBottleShapesTab(
+                          controller,
+                          coins: coins,
+                          equippedShape: equippedShape,
+                          equippedBottle: equippedBottle,
+                          unlockedShapes: unlockedShapes,
+                        ),
+                      2 => _buildBackgroundsTab(
                           controller,
                           coins: coins,
                           equippedBg: equippedBg,
                           unlockedBgs: unlockedBgs,
                         ),
-                      2 => _buildBoostersTab(
+                      3 => _buildBoostersTab(
                           controller,
                           coins: coins,
                           hintPackCount: hintPackCount,
@@ -302,9 +317,9 @@ class _ShopViewState extends State<ShopView> {
                 const SizedBox(width: 4),
                 buildTabChip(
                   index: 1,
-                  icon: Icons.wallpaper_rounded,
-                  label: 'Themes & BG',
-                  accent: const Color(0xFF9C7BFF),
+                  icon: Icons.science_rounded,
+                  label: 'Bottle Shapes',
+                  accent: const Color(0xFF4DD0E1),
                 ),
               ],
             ),
@@ -313,13 +328,20 @@ class _ShopViewState extends State<ShopView> {
               children: [
                 buildTabChip(
                   index: 2,
+                  icon: Icons.wallpaper_rounded,
+                  label: 'Themes & BG',
+                  accent: const Color(0xFF9C7BFF),
+                ),
+                const SizedBox(width: 4),
+                buildTabChip(
+                  index: 3,
                   icon: Icons.inventory_2_rounded,
                   label: 'Boosters',
                   accent: const Color(0xFFFFB300),
                 ),
                 const SizedBox(width: 4),
                 buildTabChip(
-                  index: 3,
+                  index: 4,
                   icon: Icons.auto_awesome_rounded,
                   label: 'Effects',
                   accent: AppColors.accentNeonGreen,
@@ -484,6 +506,7 @@ class _ShopViewState extends State<ShopView> {
     ShopController controller, {
     required int coins,
     required String equippedBottle,
+    required String equippedShape,
     required List<String> unlockedBottles,
   }) {
     final sampleBottle = Bottle(layers: [1, 2, 4, 3]);
@@ -540,6 +563,7 @@ class _ShopViewState extends State<ShopView> {
                 painter: BottlePainter(
                   bottle: sampleBottle,
                   skinType: skin.name,
+                  shapeType: equippedShape,
                 ),
               ),
             ),
@@ -553,7 +577,7 @@ class _ShopViewState extends State<ShopView> {
       physics: const BouncingScrollPhysics(),
       children: [
         _buildActiveSummaryBanner(
-          categoryLabel: 'Equipped Bottle',
+          categoryLabel: 'Equipped Skin',
           activeTitle: activeSkin.title,
           unlockedCount: owned.length,
           totalCount: allSkins.length,
@@ -565,6 +589,99 @@ class _ShopViewState extends State<ShopView> {
           const SizedBox(height: 6),
           _buildSectionHeader('UNLOCK MORE', locked.length),
           ..._buildTwoColumnRows(locked.map(buildSkinCard).toList()),
+        ],
+      ],
+    );
+  }
+
+  /// Tab 1: Bottle Shapes
+  Widget _buildBottleShapesTab(
+    ShopController controller, {
+    required int coins,
+    required String equippedShape,
+    required String equippedBottle,
+    required List<String> unlockedShapes,
+  }) {
+    final sampleBottle = Bottle(layers: [1, 2, 4, 3]);
+    final allShapes = BottleShapeType.values;
+    final activeShape = allShapes.firstWhere(
+      (s) => s.name == equippedShape,
+      orElse: () => BottleShapeType.classic,
+    );
+
+    final owned = allShapes
+        .where((s) => unlockedShapes.contains(s.name))
+        .toList()
+      ..sort((a, b) {
+        if (a.name == equippedShape) return -1;
+        if (b.name == equippedShape) return 1;
+        return a.price.compareTo(b.price);
+      });
+
+    final locked = allShapes
+        .where((s) => !unlockedShapes.contains(s.name))
+        .toList()
+      ..sort((a, b) => a.price.compareTo(b.price));
+
+    Widget buildShapeCard(BottleShapeType shape) {
+      final isUnlocked = unlockedShapes.contains(shape.name);
+      final isEquipped = equippedShape == shape.name;
+
+      return _CosmeticGridCard(
+        title: shape.title,
+        description: shape.description,
+        price: shape.price,
+        coins: coins,
+        isUnlocked: isUnlocked,
+        isEquipped: isEquipped,
+        accentColor: const Color(0xFF4DD0E1),
+        onTap: () => controller.onBottleShapeAction(shape),
+        preview: Container(
+          height: 102,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.24),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isEquipped
+                  ? const Color(0xFF4DD0E1).withValues(alpha: 0.45)
+                  : Colors.white.withValues(alpha: 0.08),
+            ),
+          ),
+          child: Center(
+            child: SizedBox(
+              width: 40,
+              height: 86,
+              child: CustomPaint(
+                painter: BottlePainter(
+                  bottle: sampleBottle,
+                  skinType: equippedBottle,
+                  shapeType: shape.name,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+      physics: const BouncingScrollPhysics(),
+      children: [
+        _buildActiveSummaryBanner(
+          categoryLabel: 'Equipped Shape',
+          activeTitle: activeShape.title,
+          unlockedCount: owned.length,
+          totalCount: allShapes.length,
+          accentColor: const Color(0xFF4DD0E1),
+        ),
+        _buildSectionHeader('YOUR COLLECTION', owned.length),
+        ..._buildTwoColumnRows(owned.map(buildShapeCard).toList()),
+        if (locked.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          _buildSectionHeader('UNLOCK MORE', locked.length),
+          ..._buildTwoColumnRows(locked.map(buildShapeCard).toList()),
         ],
       ],
     );
@@ -583,14 +700,18 @@ class _ShopViewState extends State<ShopView> {
       orElse: () => BackgroundThemeType.classic,
     );
 
-    final owned = allBgs.where((b) => unlockedBgs.contains(b.name)).toList()
+    final owned = allBgs
+        .where((b) => unlockedBgs.contains(b.name))
+        .toList()
       ..sort((a, b) {
         if (a.name == equippedBg) return -1;
         if (b.name == equippedBg) return 1;
         return a.price.compareTo(b.price);
       });
 
-    final locked = allBgs.where((b) => !unlockedBgs.contains(b.name)).toList()
+    final locked = allBgs
+        .where((b) => !unlockedBgs.contains(b.name))
+        .toList()
       ..sort((a, b) => a.price.compareTo(b.price));
 
     Widget buildBgCard(BackgroundThemeType bg) {
@@ -629,6 +750,38 @@ class _ShopViewState extends State<ShopView> {
               BackgroundThemeType.iceOcean => _ThemePreviewMedia(
                   assetPath: AppImages.iceOceanPreview,
                   fallbackPaint: IceOceanSceneBackdrop.paintPreviewSnapshot,
+                ),
+              BackgroundThemeType.cozyStudio => RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _ThemeSnapshotPainter(
+                      CozyStudioSceneBackdrop.paintPreviewSnapshot,
+                    ),
+                    size: const Size(double.infinity, 96),
+                  ),
+                ),
+              BackgroundThemeType.waterfallValley => RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _ThemeSnapshotPainter(
+                      WaterfallValleySceneBackdrop.paintPreviewSnapshot,
+                    ),
+                    size: const Size(double.infinity, 96),
+                  ),
+                ),
+              BackgroundThemeType.candyLand => RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _ThemeSnapshotPainter(
+                      CandyLandSceneBackdrop.paintPreviewSnapshot,
+                    ),
+                    size: const Size(double.infinity, 96),
+                  ),
+                ),
+              BackgroundThemeType.sakuraNight => RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _ThemeSnapshotPainter(
+                      SakuraNightSceneBackdrop.paintPreviewSnapshot,
+                    ),
+                    size: const Size(double.infinity, 96),
+                  ),
                 ),
               BackgroundThemeType.classic => Stack(
                   fit: StackFit.expand,
@@ -713,6 +866,30 @@ class _ShopViewState extends State<ShopView> {
       case BackgroundThemeType.iceOcean:
         return const LinearGradient(
           colors: [Color(0xFF9DF6FF), Color(0xFF237AC4), Color(0xFF071D44)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        );
+      case BackgroundThemeType.cozyStudio:
+        return const LinearGradient(
+          colors: [Color(0xFF479DE8), Color(0xFF7FCCFA), Color(0xFFC87424)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        );
+      case BackgroundThemeType.waterfallValley:
+        return const LinearGradient(
+          colors: [Color(0xFF1F9CF2), Color(0xFF63D0FF), Color(0xFF3FA829)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        );
+      case BackgroundThemeType.candyLand:
+        return const LinearGradient(
+          colors: [Color(0xFFFF79C6), Color(0xFFFFB7E4), Color(0xFFFF5CA8)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        );
+      case BackgroundThemeType.sakuraNight:
+        return const LinearGradient(
+          colors: [Color(0xFF0A1042), Color(0xFF2D3388), Color(0xFF1A255E)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         );

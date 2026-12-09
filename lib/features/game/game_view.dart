@@ -14,10 +14,14 @@ import '../../core/utils/haptic_feedback_helper.dart';
 import 'controllers/game_controller.dart';
 import 'models/bottle.dart';
 import 'widgets/bottle_widget.dart';
+import 'widgets/candy_land_scene_backdrop.dart';
 import 'widgets/celebration_overlay.dart';
+import 'widgets/cozy_studio_scene_backdrop.dart';
 import 'widgets/ice_ocean_scene_backdrop.dart';
 import 'widgets/pour_stream_overlay.dart';
+import 'widgets/sakura_night_scene_backdrop.dart';
 import 'widgets/underwater_scene_backdrop.dart';
+import 'widgets/waterfall_valley_scene_backdrop.dart';
 
 class GameView extends StatefulWidget {
   final int? levelId;
@@ -157,6 +161,7 @@ class _GameViewState extends State<GameView> {
       child: Scaffold(
       body: Obx(() {
         final currentSkin = storage.equippedBottleSkin.value;
+        final currentShape = storage.equippedBottleShape.value;
         final currentBg = storage.equippedBackground.value;
         final currentEffect = storage.equippedEffectStyle.value;
         final difficultyText = controller.difficulty.value;
@@ -170,7 +175,17 @@ class _GameViewState extends State<GameView> {
 
         final isCoralReef = currentBg == BackgroundThemeType.coralReef.name;
         final isIceOcean = currentBg == BackgroundThemeType.iceOcean.name;
-        final isCustomScene = isCoralReef || isIceOcean;
+        final isCozyStudio = currentBg == BackgroundThemeType.cozyStudio.name;
+        final isWaterfallValley =
+            currentBg == BackgroundThemeType.waterfallValley.name;
+        final isCandyLand = currentBg == BackgroundThemeType.candyLand.name;
+        final isSakuraNight = currentBg == BackgroundThemeType.sakuraNight.name;
+        final isCustomScene = isCoralReef ||
+            isIceOcean ||
+            isCozyStudio ||
+            isWaterfallValley ||
+            isCandyLand ||
+            isSakuraNight;
 
         return Container(
           decoration: _buildBackgroundDecoration(currentBg),
@@ -182,6 +197,14 @@ class _GameViewState extends State<GameView> {
 
               // Animated arctic crystal cavern scene when Ice Ocean theme is equipped
               if (isIceOcean) const IceOceanSceneBackdrop(),
+
+              if (isCozyStudio) const CozyStudioSceneBackdrop(),
+
+              if (isWaterfallValley) const WaterfallValleySceneBackdrop(),
+
+              if (isCandyLand) const CandyLandSceneBackdrop(),
+
+              if (isSakuraNight) const SakuraNightSceneBackdrop(),
 
               SafeArea(
                 child: Stack(
@@ -345,6 +368,7 @@ class _GameViewState extends State<GameView> {
                                               child: _buildBottlesGrid(
                                                 controller,
                                                 currentSkin,
+                                                currentShape,
                                                 currentEffect,
                                               ),
                                             ),
@@ -384,6 +408,7 @@ class _GameViewState extends State<GameView> {
                   return _buildPouringBottleOverlay(
                     controller,
                     currentSkin,
+                    currentShape,
                     currentEffect,
                   );
                 }),
@@ -475,8 +500,7 @@ class _GameViewState extends State<GameView> {
 
   /// Glowing frosted glass pedestal platform under bottles (Classic Deep theme)
   Widget _buildBoardPedestal(String bgType) {
-    if (bgType == BackgroundThemeType.coralReef.name ||
-        bgType == BackgroundThemeType.iceOcean.name) {
+    if (bgType != BackgroundThemeType.classic.name) {
       return const SizedBox.shrink();
     }
     const rimColor = Color(0xFF00E5FF);
@@ -532,6 +556,50 @@ class _GameViewState extends State<GameView> {
             Color(0xFF071D44),
           ],
           stops: [0.0, 0.50, 1.0],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      );
+    }
+
+    if (bgType == BackgroundThemeType.cozyStudio.name) {
+      return const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF479DE8), Color(0xFF7FCCFA), Color(0xFF9F5212)],
+          stops: [0.0, 0.78, 1.0],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      );
+    }
+
+    if (bgType == BackgroundThemeType.waterfallValley.name) {
+      return const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF1F9CF2), Color(0xFF63D0FF), Color(0xFF9F5212)],
+          stops: [0.0, 0.65, 1.0],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      );
+    }
+
+    if (bgType == BackgroundThemeType.candyLand.name) {
+      return const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFFFF79C6), Color(0xFFFFE4F4), Color(0xFFD93182)],
+          stops: [0.0, 0.78, 1.0],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      );
+    }
+
+    if (bgType == BackgroundThemeType.sakuraNight.name) {
+      return const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF0A1042), Color(0xFF2D3388), Color(0xFF1A255E)],
+          stops: [0.0, 0.60, 1.0],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -872,6 +940,7 @@ class _GameViewState extends State<GameView> {
   Widget _buildBottlesGrid(
     GameController controller,
     String skinType,
+    String shapeType,
     String effectStyle,
   ) {
     final bottleCount = controller.bottles.length;
@@ -882,7 +951,13 @@ class _GameViewState extends State<GameView> {
         spacing: 48,
         children: List.generate(
           bottleCount,
-          (index) => _buildBottleItem(controller, index, skinType, effectStyle),
+          (index) => _buildBottleItem(
+            controller,
+            index,
+            skinType,
+            shapeType,
+            effectStyle,
+          ),
         ),
       );
     }
@@ -911,7 +986,13 @@ class _GameViewState extends State<GameView> {
           runSpacing: 20,
           children: List.generate(size, (idx) {
             final bottleIndex = normalIndices[cursor + idx];
-            return _buildBottleItem(controller, bottleIndex, skinType, effectStyle);
+            return _buildBottleItem(
+              controller,
+              bottleIndex,
+              skinType,
+              shapeType,
+              effectStyle,
+            );
           }),
         ),
       );
@@ -942,7 +1023,13 @@ class _GameViewState extends State<GameView> {
         leftGrid,
         const SizedBox(width: 24),
         for (final tallIdx in tallIndices)
-          _buildBottleItem(controller, tallIdx, skinType, effectStyle),
+          _buildBottleItem(
+            controller,
+            tallIdx,
+            skinType,
+            shapeType,
+            effectStyle,
+          ),
       ],
     );
   }
@@ -952,6 +1039,7 @@ class _GameViewState extends State<GameView> {
     GameController controller,
     int index,
     String skinType,
+    String shapeType,
     String effectStyle,
   ) {
     return Obx(() {
@@ -984,6 +1072,7 @@ class _GameViewState extends State<GameView> {
             index: index,
             isSelected: false,
             skinType: skinType,
+            shapeType: shapeType,
             effectStyle: effectStyle,
             isColorblindMode: isColorblind,
             suppressCompletionCap: suppressCap,
@@ -1005,6 +1094,7 @@ class _GameViewState extends State<GameView> {
         isHintSource: isHintSource,
         isHintTarget: isHintTarget,
         skinType: skinType,
+        shapeType: shapeType,
         effectStyle: effectStyle,
         fillAmount: fillAmount,
         fillColor: fillColor,
@@ -1023,6 +1113,7 @@ class _GameViewState extends State<GameView> {
   Widget _buildPouringBottleOverlay(
     GameController controller,
     String skinType,
+    String shapeType,
     String effectStyle,
   ) {
     final fromIdx = controller.pouringSourceIndex.value;
@@ -1074,6 +1165,7 @@ class _GameViewState extends State<GameView> {
             index: fromIdx,
             isSelected: false,
             skinType: skinType,
+            shapeType: shapeType,
             effectStyle: effectStyle,
             tiltAngle: controller.pourTiltAngle.value,
             tiltOffset: adjustedTiltOffset,

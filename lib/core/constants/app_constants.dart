@@ -54,8 +54,11 @@ enum BottleSkinType {
   gold('Gold Bottle', 500, 'Luxurious 24K gilded rim and golden luster'),
   dark('Dark Bottle', 750, 'Smoked obsidian glass with mystic dark aura'),
   diamond('Diamond Bottle', 1200, 'Radiant diamond prism facets with icy sapphire brilliance'),
+  emerald('Emerald Jade', 1600, 'Translucent jade-emerald glass with gilded filigree & mist'),
   galaxy('Galaxy Bottle', 2200, 'Deep cosmic nebula glass speckled with twinkling starlight'),
+  aurora('Aurora Frost', 2800, 'Northern-lights cyan-violet crystal with frost shimmer'),
   lava('Lava Bottle', 3500, 'Obsidian magma core pulsing with fiery ember rim'),
+  roseGold('Rose Quartz', 4200, 'Champagne rose-gold glass with pearlescent sparkle sheen'),
   cyber('Cyber Core', 5000, 'Ultimate holographic matrix glass with dual-neon circuitry');
 
   final String title;
@@ -65,11 +68,31 @@ enum BottleSkinType {
   const BottleSkinType(this.title, this.price, this.description);
 }
 
+/// Bottle Shapes available in Shop
+enum BottleShapeType {
+  classic('Classic Tube', 0, 'Sleek cylindrical alchemy bottle with rounded base'),
+  potion('Potion Bulb', 450, 'Round alchemist potion flask with narrow tapered neck'),
+  diamond('Gem Facet', 900, 'Crisp diamond-cut crystal decanter with angled walls'),
+  amphora('Hourglass', 1400, 'Pinched-waist royal amphora with graceful flared curves'),
+  teardrop('Genie Vial', 2000, 'Sweeping teardrop elixir bottle with wide lower chamber'),
+  hexagon('Hex Prism', 2800, 'Chamfered hexagonal prism vial with sharp geometric lines');
+
+  final String title;
+  final int price;
+  final String description;
+
+  const BottleShapeType(this.title, this.price, this.description);
+}
+
 /// Background Themes available in Shop
 enum BackgroundThemeType {
   classic('Classic Deep', 0, 'Original deep-blue stage with soft ambient glow'),
   coralReef('Coral Reef', 1200, 'Animated underwater coral reef with fish & light rays'),
-  iceOcean('Ice Ocean', 2000, 'Arctic crystal cavern in ice blue, white & cyan');
+  cozyStudio('Cozy Studio', 1400, 'Sunlit room with pendant lamp, plants & oak table'),
+  waterfallValley('Waterfall Valley', 1600, 'Lush meadow with pine trees & cascading waterfall'),
+  candyLand('Candy Land', 1800, 'Pastel candy hills, cupcake house & sugar glaze'),
+  iceOcean('Ice Ocean', 2000, 'Arctic crystal cavern in ice blue, white & cyan'),
+  sakuraNight('Sakura Night', 2400, 'Moonlit cherry blossoms, lanterns & pagoda lake');
 
   final String title;
   final int price;

@@ -14,6 +14,7 @@ class BottleWidget extends StatefulWidget {
   final bool isHintSource;
   final bool isHintTarget;
   final String skinType;
+  final String shapeType;
   final String effectStyle;
   final double
   tiltAngle; // in radians, negative for tilt left, positive for tilt right
@@ -62,6 +63,7 @@ class BottleWidget extends StatefulWidget {
     this.isHintSource = false,
     this.isHintTarget = false,
     this.skinType = 'glass',
+    this.shapeType = 'classic',
     this.effectStyle = 'classic',
     this.tiltAngle = 0.0,
     this.tiltOffset = Offset.zero,
@@ -270,6 +272,7 @@ class _BottleWidgetState extends State<BottleWidget>
                               painter: BottlePainter(
                                 bottle: widget.bottle,
                                 skinType: widget.skinType,
+                                shapeType: widget.shapeType,
                                 isSelected: widget.isSelected,
                                 isHintSource: widget.isHintSource,
                                 isHintTarget: widget.isHintTarget,
@@ -288,6 +291,8 @@ class _BottleWidgetState extends State<BottleWidget>
                             child: CustomPaint(
                               painter: BottleCompletionPainter(
                                 skinType: widget.skinType,
+                                shapeType: widget.shapeType,
+                                isTallMulticolor: widget.bottle.isTallMulticolor,
                                 effectStyle: widget.effectStyle,
                                 capProgress: curvedCapVal,
                                 burstProgress: _sparkleBurstController.value,
