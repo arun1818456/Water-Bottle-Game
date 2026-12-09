@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 /// Pure-Flutter animated Waterfall Valley scene inspired by sunny green
 /// mountain meadows, pine & oak trees, wooden fence/signpost, two-tier
@@ -20,20 +21,41 @@ class WaterfallValleySceneBackdrop extends StatefulWidget {
 
 class _WaterfallValleySceneBackdropState
     extends State<WaterfallValleySceneBackdrop>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 36),
-    )..repeat();
+    );
+    if (!Get.testMode) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!Get.testMode && !_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      if (_controller.isAnimating) {
+        _controller.stop(canceled: false);
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
@@ -49,15 +71,17 @@ class _WaterfallValleySceneBackdropState
               painter: _StaticWaterfallValleyPainter(),
             ),
           ),
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) {
-              return CustomPaint(
-                painter: _AnimatedWaterfallValleyPainter(
-                  progress: _controller.value,
-                ),
-              );
-            },
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                return CustomPaint(
+                  painter: _AnimatedWaterfallValleyPainter(
+                    progress: _controller.value,
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),

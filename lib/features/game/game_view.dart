@@ -8,6 +8,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/ads_service.dart';
 import '../../core/services/audio_service.dart';
+import '../../core/widgets/app_screen_background.dart';
 import '../../core/widgets/pressable_scale.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/utils/haptic_feedback_helper.dart';
@@ -88,7 +89,8 @@ class _GameViewState extends State<GameView> {
     _zoomHintTimer?.cancel();
     _levelChangeWorker?.dispose();
     _zoomController.dispose();
-    if (Get.isRegistered<GameController>()) {
+    if (Get.isRegistered<GameController>() &&
+        identical(Get.find<GameController>(), controller)) {
       Get.delete<GameController>();
     }
     super.dispose();
@@ -163,6 +165,8 @@ class _GameViewState extends State<GameView> {
         final currentSkin = storage.equippedBottleSkin.value;
         final currentShape = storage.equippedBottleShape.value;
         final currentBg = storage.equippedBackground.value;
+        final appTheme = storage.activeAppBackgroundTheme;
+        final appPalette = AppScreenBackground.paletteFor(appTheme);
         final currentEffect = storage.equippedEffectStyle.value;
         final difficultyText = controller.difficulty.value;
         final moveHistoryCount = controller.moveHistory.length;
@@ -188,7 +192,7 @@ class _GameViewState extends State<GameView> {
             isSakuraNight;
 
         return Container(
-          decoration: _buildBackgroundDecoration(currentBg),
+          decoration: _buildBackgroundDecoration(currentBg, appPalette),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -211,13 +215,14 @@ class _GameViewState extends State<GameView> {
                   key: controller.gameStackKey,
                   children: [
                     // Animated floating particles for the default Classic Deep theme
-                    if (!isCustomScene) const _FloatingParticlesBackground(),
+                    if (!isCustomScene)
+                      _FloatingParticlesBackground(accentColor: appPalette.accentColor),
 
                     // Vignette overlay for depth
                     _buildVignetteOverlay(isUnderwater: isCustomScene),
 
                     // Ambient stage light aura behind bottles
-                    if (!isCustomScene) _buildAmbientStageLighting(currentBg),
+                    if (!isCustomScene) _buildAmbientStageLighting(appPalette),
 
                 Column(
                   children: [
@@ -359,7 +364,7 @@ class _GameViewState extends State<GameView> {
                                           alignment: Alignment.center,
                                           children: [
                                             // Glowing frosted glass pedestal platform beneath the bottles
-                                            _buildBoardPedestal(currentBg),
+                                            _buildBoardPedestal(currentBg, appPalette),
 
                                             // Bottles Grid
                                             Padding(
@@ -442,8 +447,8 @@ class _GameViewState extends State<GameView> {
   }
 
   /// Ambient stage lighting aura centered on the game board
-  Widget _buildAmbientStageLighting(String bgType) {
-    const glowColor = Color(0xFF00E5FF);
+  Widget _buildAmbientStageLighting(AppScreenThemePalette appPalette) {
+    final glowColor = appPalette.accentColor;
 
     return Positioned.fill(
       child: IgnorePointer(
@@ -498,20 +503,20 @@ class _GameViewState extends State<GameView> {
     );
   }
 
-  /// Glowing frosted glass pedestal platform under bottles (Classic Deep theme)
-  Widget _buildBoardPedestal(String bgType) {
+  /// Glowing frosted glass pedestal platform under bottles (Classic theme)
+  Widget _buildBoardPedestal(String bgType, AppScreenThemePalette appPalette) {
     if (bgType != BackgroundThemeType.classic.name) {
       return const SizedBox.shrink();
     }
-    const rimColor = Color(0xFF00E5FF);
+    final rimColor = appPalette.accentColor;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFF051122).withValues(alpha: 0.45),
+        color: appPalette.pedestalFill.withValues(alpha: 0.50),
         borderRadius: BorderRadius.circular(30),
         border: Border.all(
-          color: rimColor.withValues(alpha: 0.22),
+          color: rimColor.withValues(alpha: 0.24),
           width: 1.2,
         ),
         boxShadow: [
@@ -531,7 +536,10 @@ class _GameViewState extends State<GameView> {
   }
 
   /// Builds ambient multi-layered clean atmospheric background
-  BoxDecoration _buildBackgroundDecoration(String bgType) {
+  BoxDecoration _buildBackgroundDecoration(
+    String bgType,
+    AppScreenThemePalette appPalette,
+  ) {
     if (bgType == BackgroundThemeType.coralReef.name) {
       return const BoxDecoration(
         gradient: LinearGradient(
@@ -606,17 +614,12 @@ class _GameViewState extends State<GameView> {
       );
     }
 
-    return const BoxDecoration(
+    return BoxDecoration(
       gradient: LinearGradient(
-        colors: [
-          Color(0xFF050E1B),
-          Color(0xFF081B34),
-          Color(0xFF0B264A),
-          Color(0xFF040A14),
-        ],
-        stops: [0.0, 0.35, 0.75, 1.0],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
+        colors: appPalette.gradientColors,
+        stops: const [0.0, 0.35, 0.72, 1.0],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
       ),
     );
   }
@@ -1588,30 +1591,53 @@ Widget _buildDifficultySplash(String difficultyText) {
 /// Animated floating particles / bubbles that drift across the game background
 /// to give it an immersive, lively feel.
 class _FloatingParticlesBackground extends StatefulWidget {
-  const _FloatingParticlesBackground();
+  final Color accentColor;
+
+  const _FloatingParticlesBackground({required this.accentColor});
 
   @override
   State<_FloatingParticlesBackground> createState() => _FloatingParticlesBackgroundState();
 }
 
 class _FloatingParticlesBackgroundState extends State<_FloatingParticlesBackground>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller;
   late final List<_Particle> _particles;
-  final Random _random = Random();
+  final Random _random = Random(404);
 
   @override
   void initState() {
     super.initState();
-    _particles = List.generate(28, (_) => _Particle.random(_random));
+    WidgetsBinding.instance.addObserver(this);
+    _particles = List.generate(24, (_) => _Particle.random(_random));
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 1),
-    )..repeat();
+      duration: const Duration(seconds: 24),
+    );
+    if (!Get.testMode) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!Get.testMode && !_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      if (_controller.isAnimating) {
+        _controller.stop(canceled: false);
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
@@ -1620,13 +1646,19 @@ class _FloatingParticlesBackgroundState extends State<_FloatingParticlesBackgrou
   Widget build(BuildContext context) {
     return Positioned.fill(
       child: IgnorePointer(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            return CustomPaint(
-              painter: _ParticlesPainter(_particles, _controller.value),
-            );
-          },
+        child: RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              return CustomPaint(
+                painter: _ParticlesPainter(
+                  _particles,
+                  _controller.value,
+                  widget.accentColor,
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -1635,15 +1667,15 @@ class _FloatingParticlesBackgroundState extends State<_FloatingParticlesBackgrou
 
 class _Particle {
   /// Normalized positions [0..1]
-  double x;
-  double y;
-  double radius;
-  double speed;
-  double opacity;
-  double drift; // horizontal sway amplitude
-  double phase; // offset for sin wave
+  final double x;
+  final double y;
+  final double radius;
+  final double speed;
+  final double opacity;
+  final double drift; // horizontal sway amplitude
+  final double phase; // offset for sin wave
 
-  _Particle({
+  const _Particle({
     required this.x,
     required this.y,
     required this.radius,
@@ -1658,7 +1690,7 @@ class _Particle {
       x: r.nextDouble(),
       y: r.nextDouble(),
       radius: 1.2 + r.nextDouble() * 2.8,
-      speed: 0.0004 + r.nextDouble() * 0.0012,
+      speed: 1.0 + r.nextInt(3).toDouble(),
       opacity: 0.08 + r.nextDouble() * 0.22,
       drift: 0.002 + r.nextDouble() * 0.008,
       phase: r.nextDouble() * 2 * pi,
@@ -1669,36 +1701,33 @@ class _Particle {
 class _ParticlesPainter extends CustomPainter {
   final List<_Particle> particles;
   final double tick;
+  final Color accentColor;
 
-  _ParticlesPainter(this.particles, this.tick);
+  _ParticlesPainter(this.particles, this.tick, this.accentColor);
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint();
-    final time = DateTime.now().millisecondsSinceEpoch / 1000.0;
+    final twoPi = 2 * pi;
 
     for (final p in particles) {
-      // Slowly rise upward, wrap around
-      p.y -= p.speed;
-      if (p.y < -0.05) {
-        p.y = 1.05;
-        p.x = Random().nextDouble();
-      }
+      final yNorm = (p.y - tick * p.speed) % 1.0;
+      final dx = p.x * size.width +
+          sin(tick * twoPi * 3.0 + p.phase) * p.drift * size.width;
+      final dy = -0.05 * size.height + yNorm * (size.height * 1.1);
 
-      final dx = p.x * size.width + sin(time * 0.8 + p.phase) * p.drift * size.width;
-      final dy = p.y * size.height;
-
-      paint.color = const Color(0xFF00E5FF).withValues(alpha: p.opacity);
+      paint.color = accentColor.withValues(alpha: p.opacity);
       canvas.drawCircle(Offset(dx, dy), p.radius, paint);
 
       // Subtle glow ring
-      paint.color = const Color(0xFF00E5FF).withValues(alpha: p.opacity * 0.3);
+      paint.color = accentColor.withValues(alpha: p.opacity * 0.3);
       canvas.drawCircle(Offset(dx, dy), p.radius * 2.5, paint);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _ParticlesPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _ParticlesPainter oldDelegate) =>
+      oldDelegate.tick != tick || oldDelegate.accentColor != accentColor;
 }
 
 /// First-time two-finger pinch-to-zoom hint overlay displayed on the game screen.
@@ -1723,7 +1752,10 @@ class _TwoFingerZoomHintOverlayState extends State<_TwoFingerZoomHintOverlay>
     _pinchController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
+    );
+    if (!Get.testMode) {
+      _pinchController.repeat(reverse: true);
+    }
   }
 
   @override

@@ -202,6 +202,7 @@ class DefeatDialog extends StatelessWidget {
               GestureDetector(
                 onTap: () {
                   AudioService.to.playButtonClick();
+                  if (Get.isSnackbarOpen) Get.closeAllSnackbars();
                   Get.back();
                   onAddBottleFromPack!();
                 },
@@ -277,6 +278,7 @@ class DefeatDialog extends StatelessWidget {
                                 );
                                 return;
                               }
+                              if (Get.isSnackbarOpen) Get.closeAllSnackbars();
                               Get.back();
                               onAddBottleWithCoins!();
                             },
@@ -335,6 +337,7 @@ class DefeatDialog extends StatelessWidget {
                         child: GestureDetector(
                           onTap: () {
                             AudioService.to.playButtonClick();
+                            if (Get.isSnackbarOpen) Get.closeAllSnackbars();
                             Get.back();
                             onAddBottle();
                           },
@@ -392,6 +395,7 @@ class DefeatDialog extends StatelessWidget {
                       ? null
                       : () {
                           AudioService.to.playButtonClick();
+                          if (Get.isSnackbarOpen) Get.closeAllSnackbars();
                           Get.back();
                           onAddBottle();
                         },
@@ -456,6 +460,7 @@ class DefeatDialog extends StatelessWidget {
             GestureDetector(
               onTap: () {
                 AudioService.to.playButtonClick();
+                if (Get.isSnackbarOpen) Get.closeAllSnackbars();
                 Get.back();
                 onUndo();
               },
@@ -511,6 +516,7 @@ class DefeatDialog extends StatelessWidget {
             GestureDetector(
               onTap: () {
                 AudioService.to.playButtonClick();
+                if (Get.isSnackbarOpen) Get.closeAllSnackbars();
                 Get.back();
                 onRestart();
               },
@@ -585,6 +591,7 @@ class DefeatDialog extends StatelessWidget {
                           );
                           return;
                         }
+                        if (Get.isSnackbarOpen) Get.closeAllSnackbars();
                         Get.back();
                         onSkipLevel!();
                       },

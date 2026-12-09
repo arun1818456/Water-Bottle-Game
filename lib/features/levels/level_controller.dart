@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:get/get.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/audio_service.dart';
@@ -6,9 +7,17 @@ import '../../core/services/storage_service.dart';
 class LevelController extends GetxController {
   final storage = StorageService.to;
   final RxInt selectedTab = 0.obs;
+  bool _isNavigating = false;
+  Timer? _navGuardTimer;
 
   List<int> get filteredLevelIds {
     return List.generate(AppConstants.totalHandcraftedLevels, (i) => i + 1);
+  }
+
+  @override
+  void onClose() {
+    _navGuardTimer?.cancel();
+    super.onClose();
   }
 
   void selectTab(int index) {
@@ -17,8 +26,23 @@ class LevelController extends GetxController {
   }
 
   void onLevelTapped(int levelId) {
-    if (!storage.isLevelUnlocked(levelId)) return;
+    if (_isNavigating || !storage.isLevelUnlocked(levelId)) return;
+    _isNavigating = true;
+    _navGuardTimer?.cancel();
+    _navGuardTimer = Timer(const Duration(milliseconds: 350), () {
+      _isNavigating = false;
+    });
+
     AudioService.to.playButtonClick();
-    Get.toNamed('/game', arguments: {'levelId': levelId, 'fromLevels': true});
+    final future = Get.toNamed('/game', arguments: {'levelId': levelId, 'fromLevels': true});
+    if (future != null) {
+      future.whenComplete(() {
+        _navGuardTimer?.cancel();
+        _isNavigating = false;
+      });
+    } else {
+      _navGuardTimer?.cancel();
+      _isNavigating = false;
+    }
   }
 }

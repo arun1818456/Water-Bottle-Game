@@ -48,6 +48,7 @@ class StorageService extends GetxService {
   static const String _keySound = 'asm_sound_enabled';
   static const String _keyMusic = 'asm_music_enabled';
   static const String _keyVibration = 'asm_vibration_enabled';
+  static const String _keyAppBackgroundTheme = 'asm_app_background_theme';
 
   static const String _keyDailyLastClaim = 'asm_daily_last_claim';
   static const String _keyDailyStreak = 'asm_daily_streak';
@@ -103,6 +104,13 @@ class StorageService extends GetxService {
   final RxBool soundEnabled = true.obs;
   final RxMusicEnabled musicEnabled = RxMusicEnabled(true);
   final RxBool vibrationEnabled = true.obs;
+  final RxString appBackgroundTheme = AppBackgroundThemeType.deepOcean.name.obs;
+
+  AppBackgroundThemeType get activeAppBackgroundTheme =>
+      AppBackgroundThemeType.values.firstWhere(
+        (t) => t.name == appBackgroundTheme.value,
+        orElse: () => AppBackgroundThemeType.deepOcean,
+      );
 
   final RxInt dailyStreak = 0.obs;
   final RxString lastDailyClaimDate = ''.obs;
@@ -305,6 +313,13 @@ class StorageService extends GetxService {
     soundEnabled.value = _prefs.getBool(_keySound) ?? true;
     musicEnabled.value = _prefs.getBool(_keyMusic) ?? true;
     vibrationEnabled.value = _prefs.getBool(_keyVibration) ?? true;
+    final validAppBgNames =
+        AppBackgroundThemeType.values.map((e) => e.name).toSet();
+    final savedAppBg = _prefs.getString(_keyAppBackgroundTheme);
+    appBackgroundTheme.value =
+        (savedAppBg != null && validAppBgNames.contains(savedAppBg))
+            ? savedAppBg
+            : AppBackgroundThemeType.deepOcean.name;
 
     // Load daily reward & streak
     dailyStreak.value = _prefs.getInt(_keyDailyStreak) ?? 0;
@@ -1007,6 +1022,11 @@ class StorageService extends GetxService {
     await _prefs.setBool(_keyVibration, enabled);
   }
 
+  Future<void> setAppBackgroundTheme(AppBackgroundThemeType theme) async {
+    appBackgroundTheme.value = theme.name;
+    await _prefs.setString(_keyAppBackgroundTheme, theme.name);
+  }
+
   // --- Daily Reward & Streak System ---
 
   String get _todayDateString {
@@ -1505,6 +1525,7 @@ class StorageService extends GetxService {
     soundEnabled.value = true;
     musicEnabled.value = true;
     vibrationEnabled.value = true;
+    appBackgroundTheme.value = AppBackgroundThemeType.deepOcean.name;
     dailyStreak.value = 0;
     lastDailyClaimDate.value = '';
     userEmail.value = '';

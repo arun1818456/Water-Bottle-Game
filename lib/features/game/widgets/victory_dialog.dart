@@ -128,6 +128,7 @@ class _VictoryDialogState extends State<VictoryDialog> {
   void _handleNavigation(VoidCallback callback) {
     AudioService.to.playButtonClick();
     _claimBaseCoinsIfNeeded();
+    if (Get.isSnackbarOpen) Get.closeAllSnackbars();
     Get.back();
     callback();
   }

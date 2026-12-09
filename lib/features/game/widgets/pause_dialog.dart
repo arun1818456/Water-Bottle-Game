@@ -214,6 +214,7 @@ class PauseDialog extends StatelessWidget {
             GestureDetector(
               onTap: () {
                 AudioService.to.playButtonClick();
+                if (Get.isSnackbarOpen) Get.closeAllSnackbars();
                 Get.back();
                 onResume();
               },
@@ -270,6 +271,7 @@ class PauseDialog extends StatelessWidget {
             GestureDetector(
               onTap: () {
                 AudioService.to.playButtonClick();
+                if (Get.isSnackbarOpen) Get.closeAllSnackbars();
                 Get.back();
                 onRestart();
               },
@@ -342,6 +344,7 @@ class PauseDialog extends StatelessWidget {
                           );
                           return;
                         }
+                        if (Get.isSnackbarOpen) Get.closeAllSnackbars();
                         Get.back();
                         onSkipLevel!();
                       },
@@ -394,6 +397,7 @@ class PauseDialog extends StatelessWidget {
             GestureDetector(
               onTap: () {
                 AudioService.to.playButtonClick();
+                if (Get.isSnackbarOpen) Get.closeAllSnackbars();
                 Get.back();
                 onHome();
               },

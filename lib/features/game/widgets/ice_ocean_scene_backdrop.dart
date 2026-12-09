@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 /// Pure-Flutter animated Ice Ocean crystal cavern scene (Ice Blue + White + Cyan).
 ///
@@ -28,7 +29,7 @@ class IceOceanSceneBackdrop extends StatefulWidget {
 }
 
 class _IceOceanSceneBackdropState extends State<IceOceanSceneBackdrop>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller;
   late final List<_IceBubble> _bubbles;
   late final List<_IceSparkle> _sparkles;
@@ -36,17 +37,38 @@ class _IceOceanSceneBackdropState extends State<IceOceanSceneBackdrop>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final rng = Random(77);
     _bubbles = List.generate(16, (_) => _IceBubble.random(rng));
     _sparkles = List.generate(22, (_) => _IceSparkle.random(rng));
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 48),
-    )..repeat();
+    );
+    if (!Get.testMode) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!Get.testMode && !_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      if (_controller.isAnimating) {
+        _controller.stop(canceled: false);
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
@@ -65,17 +87,19 @@ class _IceOceanSceneBackdropState extends State<IceOceanSceneBackdrop>
           ),
 
           // 2. Animated arctic sunbeams, slow 3D bubbles, and crisp ice sparkles
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) {
-              return CustomPaint(
-                painter: _AnimatedIceOceanPainter(
-                  progress: _controller.value,
-                  bubbles: _bubbles,
-                  sparkles: _sparkles,
-                ),
-              );
-            },
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                return CustomPaint(
+                  painter: _AnimatedIceOceanPainter(
+                    progress: _controller.value,
+                    bubbles: _bubbles,
+                    sparkles: _sparkles,
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),

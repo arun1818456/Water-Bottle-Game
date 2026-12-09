@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 /// Pure-Flutter animated Candy Land scene with dripping pink frosting sky,
 /// cupcake castle, swirl lollipops, candy canes, pastel rolling hills, and
@@ -23,23 +24,44 @@ class CandyLandSceneBackdrop extends StatefulWidget {
 }
 
 class _CandyLandSceneBackdropState extends State<CandyLandSceneBackdrop>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller;
   late final List<_SugarSparkle> _sparkles;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final rng = Random(99);
     _sparkles = List.generate(20, (_) => _SugarSparkle.random(rng));
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 34),
-    )..repeat();
+    );
+    if (!Get.testMode) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!Get.testMode && !_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      if (_controller.isAnimating) {
+        _controller.stop(canceled: false);
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
@@ -55,16 +77,18 @@ class _CandyLandSceneBackdropState extends State<CandyLandSceneBackdrop>
               painter: _StaticCandyLandPainter(),
             ),
           ),
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) {
-              return CustomPaint(
-                painter: _AnimatedCandyLandPainter(
-                  progress: _controller.value,
-                  sparkles: _sparkles,
-                ),
-              );
-            },
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                return CustomPaint(
+                  painter: _AnimatedCandyLandPainter(
+                    progress: _controller.value,
+                    sparkles: _sparkles,
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),

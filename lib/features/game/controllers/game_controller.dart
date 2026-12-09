@@ -1008,6 +1008,9 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
   }
 
   void goToLevelsFromVictory() {
+    if (Get.isSnackbarOpen) {
+      Get.closeAllSnackbars();
+    }
     if (isTutorial) {
       Get.offAllNamed('/home');
     } else if (fromLevels) {
@@ -1025,7 +1028,16 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
       PauseDialog(
         onResume: () {},
         onRestart: () => restartLevel(),
-        onHome: () => Get.back(),
+        onHome: () {
+          if (Get.isSnackbarOpen) {
+            Get.closeAllSnackbars();
+          }
+          if (isTutorial) {
+            Get.offAllNamed('/home');
+          } else {
+            Get.back();
+          }
+        },
         onSkipLevel: isTutorial ? null : () => skipLevelWithCoins(),
       ),
     );

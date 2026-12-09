@@ -3,9 +3,10 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
-import 'package:water_bottle_ais/core/constants/app_images.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/app_images.dart';
+import '../../core/widgets/app_screen_background.dart';
 import 'splash_controller.dart';
 
 /// Animated Splash Screen
@@ -31,53 +32,14 @@ class _SplashViewState extends State<SplashView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF040D1A),
-              Color(0xFF0A1E3D),
-              Color(0xFF0D2B52),
-              Color(0xFF061225),
-            ],
-            stops: [0.0, 0.35, 0.7, 1.0],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: Stack(
-          children: [
-            // Floating bubbles background
-            const _SplashBubblesBackground(),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // App-wide procedural theme background
+          const Positioned.fill(child: AppScreenBackground()),
 
-            // Ambient glow orbs
-            Positioned(
-              top: -80,
-              left: -60,
-              child: _SplashGlowOrb(
-                size: 240,
-                color: AppColors.primaryCyan,
-                alpha: 0.08,
-              ),
-            ),
-            Positioned(
-              top: MediaQuery.of(context).size.height * 0.3,
-              right: -100,
-              child: _SplashGlowOrb(
-                size: 220,
-                color: AppColors.primaryPurple,
-                alpha: 0.07,
-              ),
-            ),
-            Positioned(
-              bottom: -100,
-              left: -40,
-              child: _SplashGlowOrb(
-                size: 280,
-                color: AppColors.primaryBlue,
-                alpha: 0.06,
-              ),
-            ),
+          // Floating bubbles background
+          const _SplashBubblesBackground(),
 
             // Main content
             SafeArea(
@@ -331,32 +293,6 @@ class _SplashViewState extends State<SplashView> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Soft glow orb for splash ambient lighting
-class _SplashGlowOrb extends StatelessWidget {
-  const _SplashGlowOrb({required this.size, required this.color, required this.alpha});
-
-  final double size;
-  final Color color;
-  final double alpha;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [color.withValues(alpha: alpha), color.withValues(alpha: 0)],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -370,45 +306,65 @@ class _SplashBubblesBackground extends StatefulWidget {
 }
 
 class _SplashBubblesBackgroundState extends State<_SplashBubblesBackground>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller;
   late final List<_SplashBubble> _bubbles;
-  final Random _random = Random();
+  final Random _random = Random(303);
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _bubbles = List.generate(20, (_) => _SplashBubble.random(_random));
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 1),
+      duration: const Duration(seconds: 20),
     )..repeat();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      if (_controller.isAnimating) {
+        _controller.stop(canceled: false);
+      }
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        return CustomPaint(
-          size: MediaQuery.of(context).size,
-          painter: _SplashBubblesPainter(_bubbles),
-        );
-      },
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          return CustomPaint(
+            size: MediaQuery.of(context).size,
+            painter: _SplashBubblesPainter(_bubbles, _controller.value),
+          );
+        },
+      ),
     );
   }
 }
 
 class _SplashBubble {
-  double x, y, radius, speed, opacity, wobble, phase;
+  final double x, y, radius, speed, opacity, wobble, phase;
 
-  _SplashBubble({
+  const _SplashBubble({
     required this.x,
     required this.y,
     required this.radius,
@@ -421,9 +377,9 @@ class _SplashBubble {
   factory _SplashBubble.random(Random r) {
     return _SplashBubble(
       x: r.nextDouble(),
-      y: r.nextDouble() * 1.5 + 0.5, // start below or at bottom
+      y: r.nextDouble(),
       radius: 1.5 + r.nextDouble() * 3.5,
-      speed: 0.0006 + r.nextDouble() * 0.0015,
+      speed: 1.0 + r.nextInt(3).toDouble(),
       opacity: 0.06 + r.nextDouble() * 0.18,
       wobble: 0.003 + r.nextDouble() * 0.01,
       phase: r.nextDouble() * 2 * pi,
@@ -433,23 +389,20 @@ class _SplashBubble {
 
 class _SplashBubblesPainter extends CustomPainter {
   final List<_SplashBubble> bubbles;
+  final double progress;
 
-  _SplashBubblesPainter(this.bubbles);
+  _SplashBubblesPainter(this.bubbles, this.progress);
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint();
-    final time = DateTime.now().millisecondsSinceEpoch / 1000.0;
+    final twoPi = 2 * pi;
 
     for (final b in bubbles) {
-      b.y -= b.speed;
-      if (b.y < -0.05) {
-        b.y = 1.1;
-        b.x = Random().nextDouble();
-      }
-
-      final dx = b.x * size.width + sin(time * 0.6 + b.phase) * b.wobble * size.width;
-      final dy = b.y * size.height;
+      final yNorm = (b.y - progress * b.speed) % 1.0;
+      final dx = b.x * size.width +
+          sin(progress * twoPi * 2.0 + b.phase) * b.wobble * size.width;
+      final dy = -0.05 * size.height + yNorm * (size.height * 1.15);
 
       // Bubble body
       paint.color = const Color(0xFF00E5FF).withValues(alpha: b.opacity);
@@ -466,5 +419,6 @@ class _SplashBubblesPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SplashBubblesPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _SplashBubblesPainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }

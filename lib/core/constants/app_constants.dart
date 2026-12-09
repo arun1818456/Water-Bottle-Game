@@ -101,6 +101,21 @@ enum BackgroundThemeType {
   const BackgroundThemeType(this.title, this.price, this.description);
 }
 
+/// App-wide Background Themes selectable in Settings (applies to all screens except Home)
+enum AppBackgroundThemeType {
+  deepOcean('Deep Ocean', 'Rich sapphire depths & cyan glow'),
+  midnightAurora('Midnight Aurora', 'Nordic night sky with emerald aurora'),
+  royalNebula('Royal Nebula', 'Cosmic violet depths & starlight shimmer'),
+  emeraldLagoon('Emerald Lagoon', 'Jade abyss with luminous aqua ripples'),
+  sunsetDusk('Sunset Dusk', 'Twilight plum with warm amber-rose glow'),
+  obsidianGold('Obsidian Gold', 'Sleek dark obsidian with royal gold aura');
+
+  final String title;
+  final String description;
+
+  const AppBackgroundThemeType(this.title, this.description);
+}
+
 /// Pour Trail & Bottle Completion Effects available in Shop
 enum EffectStyleType {
   classic('Classic Splash', 0, 'Standard liquid stream & golden completion sparkles'),

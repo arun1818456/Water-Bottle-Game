@@ -120,7 +120,14 @@ class _SettingsViewState extends State<SettingsView> {
 
                       const SizedBox(height: 20),
 
-                      // Section 2: About & Community
+                      // Section 2: App Background Theme (applies to all screens except Home)
+                      _buildSectionLabel('APPEARANCE & APP THEME'),
+                      const SizedBox(height: 8),
+                      _buildAppThemeCard(storage),
+
+                      const SizedBox(height: 20),
+
+                      // Section 3: About & Community
                       _buildSectionLabel('ABOUT & COMMUNITY'),
                       const SizedBox(height: 8),
                       _buildCardContainer([
@@ -926,6 +933,237 @@ class _SettingsViewState extends State<SettingsView> {
         ],
       ),
     );
+  }
+
+  /// App Background Theme selector card (applies across app except Home)
+  Widget _buildAppThemeCard(StorageService storage) {
+    return Obx(() {
+      final activeTheme = storage.activeAppBackgroundTheme;
+      final activePalette = AppScreenBackground.paletteFor(activeTheme);
+      const themes = AppBackgroundThemeType.values;
+
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0C2448).withValues(alpha: 0.72),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: activePalette.accentColor.withValues(alpha: 0.42),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.3),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: activePalette.accentColor.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: activePalette.accentColor.withValues(alpha: 0.35),
+                      width: 1,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.palette_rounded,
+                    color: activePalette.accentColor,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'App Background Theme',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Applies across app (Home stays dynamic)',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const spacing = 10.0;
+                final itemWidth = (constraints.maxWidth - spacing) / 2;
+
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: themes.map((theme) {
+                    final palette = AppScreenBackground.paletteFor(theme);
+                    final isSelected = theme == activeTheme;
+
+                    return SizedBox(
+                      width: itemWidth,
+                      child: PressableScale(
+                        onTap: () => controller.selectAppBackgroundTheme(theme),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOut,
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? palette.accentColor.withValues(alpha: 0.16)
+                                : Colors.white.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isSelected
+                                  ? palette.accentColor
+                                  : Colors.white.withValues(alpha: 0.14),
+                              width: isSelected ? 1.6 : 1.0,
+                            ),
+                            boxShadow: isSelected
+                                ? [
+                                    BoxShadow(
+                                      color: palette.accentColor
+                                          .withValues(alpha: 0.25),
+                                      blurRadius: 10,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Pure-Flutter mini gradient & glow preview
+                              Container(
+                                height: 40,
+                                width: double.infinity,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(10),
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      palette.gradientColors[0],
+                                      palette.gradientColors[2],
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  border: Border.all(
+                                    color: palette.accentColor
+                                        .withValues(alpha: 0.35),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Stack(
+                                  children: [
+                                    Positioned(
+                                      top: -10,
+                                      left: -8,
+                                      child: Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: RadialGradient(
+                                            colors: [
+                                              palette.primaryOrb
+                                                  .withValues(alpha: 0.55),
+                                              palette.primaryOrb
+                                                  .withValues(alpha: 0),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      bottom: -12,
+                                      right: -6,
+                                      child: Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: RadialGradient(
+                                            colors: [
+                                              palette.secondaryOrb
+                                                  .withValues(alpha: 0.45),
+                                              palette.secondaryOrb
+                                                  .withValues(alpha: 0),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    if (isSelected)
+                                      Positioned(
+                                        top: 5,
+                                        right: 5,
+                                        child: Container(
+                                          width: 18,
+                                          height: 18,
+                                          decoration: BoxDecoration(
+                                            color: palette.accentColor,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.check_rounded,
+                                            size: 12,
+                                            color: Color(0xFF04101D),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 7),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  theme.title,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : Colors.white.withValues(alpha: 0.85),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+          ],
+        ),
+      );
+    });
   }
 
   /// Navigation Action Row

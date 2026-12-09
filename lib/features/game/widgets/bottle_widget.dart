@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import '../../../core/utils/haptic_feedback_helper.dart';
 import '../models/bottle.dart';
 import 'bottle_completion_effects.dart';
@@ -79,7 +80,7 @@ class BottleWidget extends StatefulWidget {
 }
 
 class _BottleWidgetState extends State<BottleWidget>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _waveController;
   late final AnimationController _elevationController;
   late final AnimationController _capController;
@@ -88,10 +89,12 @@ class _BottleWidgetState extends State<BottleWidget>
 
   List<BottleSparkleParticle> _burstParticles = [];
   bool _isCurrentlyCompleted = false;
+  bool _isAppInForeground = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     _waveController = AnimationController(
       vsync: this,
@@ -138,9 +141,41 @@ class _BottleWidgetState extends State<BottleWidget>
         bottleDesignSize,
         effectStyle: widget.effectStyle,
       );
-      _ambientSparkleController.repeat();
-    } else if (widget.bottle.isNotEmpty || widget.bottle.isTallMulticolor) {
+      if (!Get.testMode) {
+        _ambientSparkleController.repeat();
+      }
+    } else if ((widget.bottle.isNotEmpty || widget.bottle.isTallMulticolor) &&
+        !Get.testMode) {
       _waveController.repeat();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _isAppInForeground = true;
+      if (!Get.testMode) {
+        if (_isCurrentlyCompleted && !_ambientSparkleController.isAnimating) {
+          _ambientSparkleController.repeat();
+        }
+        final needsWave =
+            (widget.bottle.isNotEmpty || widget.bottle.isTallMulticolor) &&
+                !_isCurrentlyCompleted;
+        if (needsWave && !_waveController.isAnimating) {
+          _waveController.repeat();
+        }
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _isAppInForeground = false;
+      if (_waveController.isAnimating) {
+        _waveController.stop(canceled: false);
+      }
+      if (_ambientSparkleController.isAnimating) {
+        _ambientSparkleController.stop(canceled: false);
+      }
     }
   }
 
@@ -175,7 +210,9 @@ class _BottleWidgetState extends State<BottleWidget>
       );
       _sparkleBurstController.forward(from: 0.0);
       _capController.forward(from: 0.0);
-      _ambientSparkleController.repeat();
+      if (!Get.testMode && _isAppInForeground) {
+        _ambientSparkleController.repeat();
+      }
       if (_waveController.isAnimating) {
         _waveController.stop();
       }
@@ -193,7 +230,10 @@ class _BottleWidgetState extends State<BottleWidget>
     final needsWave =
         (widget.bottle.isNotEmpty || widget.bottle.isTallMulticolor) &&
             !_isCurrentlyCompleted;
-    if (needsWave && !_waveController.isAnimating) {
+    if (needsWave &&
+        !_waveController.isAnimating &&
+        !Get.testMode &&
+        _isAppInForeground) {
       _waveController.repeat();
     } else if (!needsWave && _waveController.isAnimating) {
       _waveController.stop();
@@ -202,6 +242,7 @@ class _BottleWidgetState extends State<BottleWidget>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _waveController.dispose();
     _elevationController.dispose();
     _capController.dispose();
@@ -260,50 +301,52 @@ class _BottleWidgetState extends State<BottleWidget>
                   height: BottleWidget.displayHeightFor(widget.bottle),
                   child: FittedBox(
                     fit: BoxFit.fill,
-                    child: SizedBox(
-                      width: BottleWidget.designWidthFor(widget.bottle),
-                      height: BottleWidget.designHeightFor(widget.bottle),
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          // 1. Core Bottle & Liquid Canvas
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: BottlePainter(
-                                bottle: widget.bottle,
-                                skinType: widget.skinType,
-                                shapeType: widget.shapeType,
-                                isSelected: widget.isSelected,
-                                isHintSource: widget.isHintSource,
-                                isHintTarget: widget.isHintTarget,
-                                wavePhase: _waveController.value * 2 * pi,
-                                tiltAngle: widget.tiltAngle,
-                                drainAmount: widget.drainAmount,
-                                fillAmount: widget.fillAmount,
-                                fillColor: widget.fillColor,
-                                isColorblindMode: widget.isColorblindMode,
+                    child: RepaintBoundary(
+                      child: SizedBox(
+                        width: BottleWidget.designWidthFor(widget.bottle),
+                        height: BottleWidget.designHeightFor(widget.bottle),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            // 1. Core Bottle & Liquid Canvas
+                            Positioned.fill(
+                              child: CustomPaint(
+                                painter: BottlePainter(
+                                  bottle: widget.bottle,
+                                  skinType: widget.skinType,
+                                  shapeType: widget.shapeType,
+                                  isSelected: widget.isSelected,
+                                  isHintSource: widget.isHintSource,
+                                  isHintTarget: widget.isHintTarget,
+                                  wavePhase: _waveController.value * 2 * pi,
+                                  tiltAngle: widget.tiltAngle,
+                                  drainAmount: widget.drainAmount,
+                                  fillAmount: widget.fillAmount,
+                                  fillColor: widget.fillColor,
+                                  isColorblindMode: widget.isColorblindMode,
+                                ),
                               ),
                             ),
-                          ),
 
-                          // 2. Animated Cap & Sparkle Burst Effects Overlay
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: BottleCompletionPainter(
-                                skinType: widget.skinType,
-                                shapeType: widget.shapeType,
-                                isTallMulticolor: widget.bottle.isTallMulticolor,
-                                effectStyle: widget.effectStyle,
-                                capProgress: curvedCapVal,
-                                burstProgress: _sparkleBurstController.value,
-                                ambientPhase:
-                                    _ambientSparkleController.value * 2 * pi,
-                                burstParticles: _burstParticles,
-                                liquidColorId: widget.bottle.topColor,
+                            // 2. Animated Cap & Sparkle Burst Effects Overlay
+                            Positioned.fill(
+                              child: CustomPaint(
+                                painter: BottleCompletionPainter(
+                                  skinType: widget.skinType,
+                                  shapeType: widget.shapeType,
+                                  isTallMulticolor: widget.bottle.isTallMulticolor,
+                                  effectStyle: widget.effectStyle,
+                                  capProgress: curvedCapVal,
+                                  burstProgress: _sparkleBurstController.value,
+                                  ambientPhase:
+                                      _ambientSparkleController.value * 2 * pi,
+                                  burstParticles: _burstParticles,
+                                  liquidColorId: widget.bottle.topColor,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

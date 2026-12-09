@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
-import '../../core/constants/app_images.dart';
 import '../../core/services/audio_service.dart';
 import '../../core/services/firebase_service.dart';
 import '../../core/utils/haptic_feedback_helper.dart';
@@ -11,6 +10,7 @@ import '../../core/utils/number_formatter.dart';
 import '../../core/widgets/free_coins_dialog.dart';
 import '../../core/widgets/google_features_dialog.dart';
 import 'home_controller.dart';
+import 'widgets/home_animated_background.dart';
 import 'widgets/home_glass_widgets.dart';
 
 /// Main Menu Screen showcasing the illustrated artwork framed by crisp Cyber-Glass HUD & controls
@@ -112,30 +112,30 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           final unlockedLevel = storage.unlockedLevel.value;
           final dailyClaimable = storage.isDailyRewardClaimable();
 
-          return Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(AppImages.backGround),
-                fit: BoxFit.cover,
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              // Pure-Flutter animated scenic backdrop (no asset image)
+              const Positioned.fill(
+                child: HomeAnimatedBackground(),
               ),
-            ),
-            child: Container(
-              // Soft top & bottom gradient scrims so HUD & Dock pop with high contrast
-              // while keeping the central illustrated game artwork crystal-clear
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    const Color(0xFF050E1B).withValues(alpha: 0.66),
-                    const Color(0xFF050E1B).withValues(alpha: 0.06),
-                    const Color(0xFF050E1B).withValues(alpha: 0.10),
-                    const Color(0xFF040C18).withValues(alpha: 0.90),
-                  ],
-                  stops: const [0.0, 0.20, 0.52, 1.0],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
+              Container(
+                // Soft top & bottom gradient scrims so HUD & Dock pop with high contrast
+                // while keeping the central animated title & pouring bottles crystal-clear
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFF050E1B).withValues(alpha: 0.56),
+                      const Color(0xFF050E1B).withValues(alpha: 0.02),
+                      const Color(0xFF050E1B).withValues(alpha: 0.06),
+                      const Color(0xFF040C18).withValues(alpha: 0.90),
+                    ],
+                    stops: const [0.0, 0.14, 0.67, 1.0],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
                 ),
-              ),
-              child: SafeArea(
+                child: SafeArea(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     return SingleChildScrollView(
@@ -215,7 +215,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                 ),
                               ),
 
-                              // Open middle canvas showcasing background_image2.png logo & pouring bottles
+                              // Open middle canvas showcasing animated title & pouring bottles
                               const Spacer(),
 
                               // Level marker reads as the CTA's caption instead
@@ -309,7 +309,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                   },
                 ),
               ),
-            ),
+              ),
+            ],
           );
         }),
       ),

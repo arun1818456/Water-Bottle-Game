@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 /// Pure-Flutter animated underwater coral reef scene used behind the Ocean theme.
 ///
@@ -27,23 +28,44 @@ class UnderwaterSceneBackdrop extends StatefulWidget {
 }
 
 class _UnderwaterSceneBackdropState extends State<UnderwaterSceneBackdrop>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller;
   late final List<_OceanBubble> _bubbles;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final rng = Random(42);
     _bubbles = List.generate(24, (_) => _OceanBubble.random(rng));
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 48),
-    )..repeat();
+    );
+    if (!Get.testMode) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!Get.testMode && !_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      if (_controller.isAnimating) {
+        _controller.stop(canceled: false);
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
@@ -62,16 +84,18 @@ class _UnderwaterSceneBackdropState extends State<UnderwaterSceneBackdrop>
           ),
 
           // 2. Animated god-rays, swimming tropical fish, and 3D glossy bubbles
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) {
-              return CustomPaint(
-                painter: _AnimatedUnderwaterLifePainter(
-                  progress: _controller.value,
-                  bubbles: _bubbles,
-                ),
-              );
-            },
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                return CustomPaint(
+                  painter: _AnimatedUnderwaterLifePainter(
+                    progress: _controller.value,
+                    bubbles: _bubbles,
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),

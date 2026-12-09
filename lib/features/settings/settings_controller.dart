@@ -44,6 +44,12 @@ class SettingsController extends GetxController {
     storage.setVibrationEnabled(val);
   }
 
+  void selectAppBackgroundTheme(AppBackgroundThemeType theme) {
+    if (storage.appBackgroundTheme.value == theme.name) return;
+    AudioService.to.playButtonClick();
+    storage.setAppBackgroundTheme(theme);
+  }
+
   void confirmResetProgress() {
     AudioService.to.playButtonClick();
     Get.dialog(

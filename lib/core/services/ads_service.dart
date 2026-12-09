@@ -204,6 +204,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
   /// True while any full-screen ad (interstitial or rewarded) is on screen.
   bool _isShowingFullScreenAd = false;
   bool _isPreparingRewardedAd = false;
+  bool _isAppInForeground = true;
   DateTime? _lastFullScreenAdClosedAt;
 
   /// Whether a full-screen ad is currently being presented.
@@ -222,10 +223,14 @@ class AdsService extends GetxService with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_isDisposed) return;
     if (state == AppLifecycleState.resumed) {
+      _isAppInForeground = true;
       if (_gameBanner.activeMounts > 0 || _gameBanner.wasOpened) {
         final force = _gameBanner.wasOpened;
         _gameBanner.wasOpened = false;
         ensureGameBannerLoaded(forceRefresh: force);
+        if (_gameBanner.activeMounts > 0) {
+          _startGameBannerWatchdog();
+        }
       }
       if (_homeBanner.activeMounts > 0 || _homeBanner.wasOpened) {
         final force = _homeBanner.wasOpened;
@@ -234,6 +239,16 @@ class AdsService extends GetxService with WidgetsBindingObserver {
       }
       preloadInterstitialAd();
       preloadRewardedAd();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _isAppInForeground = false;
+      _gameBanner.refreshTimer?.cancel();
+      _gameBanner.refreshTimer = null;
+      _gameBanner.retryTimer?.cancel();
+      _gameBanner.retryTimer = null;
+      _homeBanner.retryTimer?.cancel();
+      _homeBanner.retryTimer = null;
     }
   }
 
@@ -453,7 +468,12 @@ class AdsService extends GetxService with WidgetsBindingObserver {
     bool forceReplace = false,
     bool resetRetries = false,
   }) {
-    if (_isDisposed || slot.isDisposed || !_isInitialized || !_canRequestAds || adUnitId.isEmpty) {
+    if (_isDisposed ||
+        slot.isDisposed ||
+        !_isInitialized ||
+        !_canRequestAds ||
+        !_isAppInForeground ||
+        adUnitId.isEmpty) {
       return;
     }
     if (slot.isLoading) {
@@ -611,7 +631,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
     String adUnitId, {
     required bool forceReplace,
   }) {
-    if (_isDisposed || slot.isDisposed) return;
+    if (_isDisposed || slot.isDisposed || !_isAppInForeground) return;
     slot.retryAttempts++;
     final delay = _retryDelay(slot.retryAttempts);
     slot.nextAttemptAt = DateTime.now().add(delay);
@@ -622,7 +642,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
     if (shouldRetry) {
       slot.retryTimer?.cancel();
       slot.retryTimer = Timer(delay, () {
-        if (!_isDisposed && !slot.isDisposed) {
+        if (!_isDisposed && !slot.isDisposed && _isAppInForeground) {
           _loadBanner(
             slot,
             adUnitId,
@@ -630,6 +650,22 @@ class AdsService extends GetxService with WidgetsBindingObserver {
             forceReplace: forceReplace,
           );
         }
+      });
+    }
+  }
+
+  void _startGameBannerWatchdog() {
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS) && !Get.testMode) {
+      _gameBanner.refreshTimer ??= Timer.periodic(_gameBannerWatchdogInterval, (_) {
+        if (_isDisposed ||
+            _gameBanner.isDisposed ||
+            _gameBanner.activeMounts <= 0 ||
+            !_isAppInForeground) {
+          _gameBanner.refreshTimer?.cancel();
+          _gameBanner.refreshTimer = null;
+          return;
+        }
+        ensureGameBannerLoaded();
       });
     }
   }
@@ -642,17 +678,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
         DateTime.now().difference(_gameBanner.loadedAt!) < const Duration(seconds: 15);
     final shouldForce = _gameBanner.hadMountedView && !isFreshPreloaded;
     ensureGameBannerLoaded(forceRefresh: shouldForce);
-
-    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS) && !Get.testMode) {
-      _gameBanner.refreshTimer ??= Timer.periodic(_gameBannerWatchdogInterval, (_) {
-        if (_isDisposed || _gameBanner.isDisposed || _gameBanner.activeMounts <= 0) {
-          _gameBanner.refreshTimer?.cancel();
-          _gameBanner.refreshTimer = null;
-          return;
-        }
-        ensureGameBannerLoaded();
-      });
-    }
+    _startGameBannerWatchdog();
   }
 
   void _onGameBannerUnmounted() {

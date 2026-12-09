@@ -83,13 +83,15 @@ class BottlePainter extends CustomPainter {
       canvas.drawPath(bottlePath, glowStrokePaint);
     }
 
-    // Subtle magical liquid rim glow behind filled bottles
+    // Subtle lightweight liquid rim aura behind filled bottles (avoids expensive per-frame GPU blur on every bottle)
     if (!isPouringThisBottle && bottle.isNotEmpty) {
       final glowColorId = bottle.topColor ?? bottle.layers.first;
       final auraPalette = AppColors.getLiquidPalette(glowColorId);
       final ambientGlow = Paint()
-        ..color = auraPalette.highlight.withAlpha(62)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
+        ..color = auraPalette.highlight.withAlpha(38)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.2
+        ..strokeJoin = StrokeJoin.round;
       canvas.drawPath(bottlePath, ambientGlow);
     }
 

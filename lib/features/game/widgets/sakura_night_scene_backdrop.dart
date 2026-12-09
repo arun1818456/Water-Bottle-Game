@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 /// Pure-Flutter animated Sakura Pagoda Night scene featuring a starry indigo
 /// sky, glowing full moon, cherry blossom branches, warm paper lanterns,
@@ -24,23 +25,44 @@ class SakuraNightSceneBackdrop extends StatefulWidget {
 }
 
 class _SakuraNightSceneBackdropState extends State<SakuraNightSceneBackdrop>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller;
   late final List<_SakuraPetal> _petals;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final rng = Random(77);
     _petals = List.generate(22, (_) => _SakuraPetal.random(rng));
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 38),
-    )..repeat();
+    );
+    if (!Get.testMode) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!Get.testMode && !_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      if (_controller.isAnimating) {
+        _controller.stop(canceled: false);
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
@@ -56,16 +78,18 @@ class _SakuraNightSceneBackdropState extends State<SakuraNightSceneBackdrop>
               painter: _StaticSakuraNightPainter(),
             ),
           ),
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) {
-              return CustomPaint(
-                painter: _AnimatedSakuraNightPainter(
-                  progress: _controller.value,
-                  petals: _petals,
-                ),
-              );
-            },
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                return CustomPaint(
+                  painter: _AnimatedSakuraNightPainter(
+                    progress: _controller.value,
+                    petals: _petals,
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),
