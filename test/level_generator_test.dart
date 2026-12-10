@@ -4,30 +4,38 @@ import 'package:water_bottle_ais/features/game/logic/water_sort_solver.dart';
 import 'package:water_bottle_ais/features/game/models/bottle.dart';
 void main() {
   group('ProceduralLevelGenerator Tests', () {
-    test('Generates level beyond 120 with valid structure', () {
-      final level = ProceduralLevelGenerator.generateLevel(125);
+    test('Generates level beyond 120 and 600 with valid zero-empty structure', () {
+      for (final levelId in [125, 605]) {
+        final level = ProceduralLevelGenerator.generateLevel(levelId);
 
-      expect(level.id, equals(125));
-      expect(level.bottleCount, greaterThan(0));
-      expect(level.emptyBottles, greaterThanOrEqualTo(1));
-      expect(level.bottles.length, equals(level.bottleCount));
+        expect(level.id, equals(levelId));
+        expect(level.bottleCount, greaterThan(0));
+        expect(level.emptyBottles, equals(0));
+        expect(level.bottles.length, equals(level.bottleCount));
+        expect(level.bottles.every((b) => b.isNotEmpty), isTrue);
 
-      // Verify that every color has exactly 4 occurrences in total
-      final colorCounts = <int, int>{};
-      for (final bottle in level.bottles) {
-        for (final c in bottle) {
-          colorCounts[c] = (colorCounts[c] ?? 0) + 1;
+        // Verify that every color has exactly 4 occurrences in total
+        final colorCounts = <int, int>{};
+        var totalUnits = 0;
+        for (final bottle in level.bottles) {
+          for (final c in bottle) {
+            colorCounts[c] = (colorCounts[c] ?? 0) + 1;
+            totalUnits++;
+          }
         }
-      }
 
-      for (final entry in colorCounts.entries) {
-        expect(entry.value, equals(4),
-            reason: 'Color ${entry.key} does not have exactly 4 segments');
-      }
+        // 2 bottles' worth of free space (8 slots) distributed across bottles
+        expect((level.bottleCount * 4) - totalUnits, equals(8));
 
-      // Verify playable
-      final bottles = level.bottles.map((b) => Bottle(layers: List<int>.from(b))).toList();
-      expect(WaterSortSolver.hasAnyValidMove(bottles), isTrue);
+        for (final entry in colorCounts.entries) {
+          expect(entry.value, equals(4),
+              reason: 'Color ${entry.key} does not have exactly 4 segments');
+        }
+
+        // Verify playable
+        final bottles = level.bottles.map((b) => Bottle(layers: List<int>.from(b))).toList();
+        expect(WaterSortSolver.hasAnyValidMove(bottles), isTrue);
+      }
     });
 
     test('Json serialization and deserialization preserves LevelData', () {

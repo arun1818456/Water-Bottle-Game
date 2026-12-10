@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account &amp; Data Deletion — AIS Water Bottle</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #071324;
+      --card: #0e223d;
+      --border: rgba(0, 229, 255, 0.32);
+      --accent: #00e5ff;
+      --danger: #ff5252;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #102d54 0%, var(--bg) 65%);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 24px 16px 48px;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      background: rgba(0, 229, 255, 0.14);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    h1 { margin: 14px 0 6px; font-size: 26px; }
+    h2 { margin: 24px 0 10px; font-size: 18px; color: var(--accent); }
+    p, li { color: #cbd5e1; font-size: 15px; }
+    ul, ol { padding-left: 20px; }
+    .box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 16px;
+      margin: 14px 0;
+    }
+    .cta {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #ff5252, #d50000);
+      color: #fff;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .meta { font-size: 13px; color: var(--muted); margin-top: 24px; }
+    code {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <span class="badge">Google Play Data Safety</span>
+    <h1>Account &amp; Data Deletion Request</h1>
+    <p>
+      <strong>App:</strong> AIS Water Bottle (<code>com.aruninnovationstudio.water_bottle_ais</code>)<br />
+      <strong>Developer:</strong> Arun Innovation Studio
+    </p>
+
+    <h2>Option 1: Delete Instantly Inside the App</h2>
+    <div class="box">
+      <ol>
+        <li>Open <strong>AIS Water Bottle</strong> on your Android device.</li>
+        <li>Go to <strong>Settings &rarr; Account &amp; Cloud Backup &rarr; Manage Account / Sign Out</strong> (or tap <strong>Delete Account &amp; Data</strong> under <strong>Game Data</strong>).</li>
+        <li>Tap <strong>Delete Account &amp; Cloud Data</strong> and confirm <strong>Delete Forever</strong>.</li>
+      </ol>
+      <p>Your Firebase Authentication account, Cloud Firestore profile, and leaderboard entry are deleted immediately.</p>
+    </div>
+
+    <h2>Option 2: Request Deletion Without the App Installed</h2>
+    <div class="box">
+      <p>
+        If you have uninstalled the app and want us to delete your Google-linked cloud account and game data, send a request from the Google email address linked to your account:
+      </p>
+      <a
+        class="cta"
+        href="mailto:aruninnovationstudio@gmail.com?subject=AIS%20Water%20Bottle%20-%20Account%20%26%20Data%20Deletion%20Request&body=Hello%20Arun%20Innovation%20Studio%2C%0A%0APlease%20permanently%20delete%20my%20AIS%20Water%20Bottle%20account%20and%20all%20associated%20cloud%20data.%0A%0ALinked%20Google%20Email%3A%20%5BEnter%20your%20email%5D%0A"
+      >
+        Request Account Deletion via Email
+      </a>
+      <p class="meta">Email: <strong>aruninnovationstudio@gmail.com</strong> &bull; Verified requests are processed within 7 days.</p>
+    </div>
+
+    <h2>What Data Is Deleted vs. Retained</h2>
+    <ul>
+      <li><strong>Deleted:</strong> Your Firebase Authentication account (`uid`) and your Cloud Firestore document (`users/{uid}`), including display name, profile photo URL, country flag, unlocked levels, stars, coins, cosmetics, booster counts, and global leaderboard entry.</li>
+      <li><strong>Local Device Data:</strong> If you use in-app deletion, local game progress on that device is also cleared. If you uninstalled the app, local data was already removed by Android.</li>
+      <li><strong>Third-Party Ad Data:</strong> Google Mobile Ads (AdMob) operates under Google&rsquo;s privacy policies; we do not store AdMob identifiers on our servers.</li>
+    </ul>
+  </main>
+</body>
+</html>

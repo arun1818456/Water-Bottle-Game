@@ -60,5 +60,12 @@ void main() {
       expect(storage.soundEnabled.value, isFalse);
       expect(storage.tutorialCompleted.value, isTrue);
     });
+
+    test('FirebaseService.deleteAccount returns clear guard error when uninitialized', () async {
+      final firebaseService = Get.put(FirebaseService());
+      final result = await firebaseService.deleteAccount();
+      expect(result, isNotNull);
+      expect(result, isNotEmpty);
+    });
   });
 }

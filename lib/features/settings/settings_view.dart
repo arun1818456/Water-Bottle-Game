@@ -21,6 +21,7 @@ class SettingsView extends StatefulWidget {
 class _SettingsViewState extends State<SettingsView> {
   late final SettingsController controller;
   bool _isPopping = false;
+  bool _isAppThemeExpanded = false;
 
   @override
   void initState() {
@@ -130,51 +131,79 @@ class _SettingsViewState extends State<SettingsView> {
                       // Section 3: About & Community
                       _buildSectionLabel('ABOUT & COMMUNITY'),
                       const SizedBox(height: 8),
-                      _buildCardContainer([
-                        _buildNavActionRow(
-                          icon: Icons.privacy_tip_rounded,
-                          iconColor: const Color(0xFF00E5FF),
-                          title: 'Privacy Policy',
-                          subtitle: 'Terms of service & privacy security',
-                          onTap: controller.showPrivacyPolicy,
-                        ),
-                        _buildDivider(),
-                        _buildNavActionRow(
-                          icon: Icons.system_update_rounded,
-                          iconColor: const Color(0xFF42A5F5),
-                          title: 'Update App',
-                          subtitle: 'Get the latest features & new levels',
-                          onTap: controller.updateApp,
-                        ),
-                        _buildDivider(),
-                        _buildNavActionRow(
-                          icon: Icons.star_rounded,
-                          iconColor: const Color(0xFFFFD700),
-                          title: 'Rate App',
-                          subtitle: 'Support us with a 5-star review',
-                          onTap: controller.rateApp,
-                        ),
-                        _buildDivider(),
-                        _buildNavActionRow(
-                          icon: Icons.share_rounded,
-                          iconColor: const Color(0xFF00E676),
-                          title: 'Share With Friends',
-                          subtitle: 'Invite friends to beat Level 120',
-                          onTap: controller.shareApp,
-                        ),
-                      ]),
+                      Obx(() {
+                        final showAdPrivacy =
+                            controller.isPrivacyOptionsRequired.value;
+                        return _buildCardContainer([
+                          _buildNavActionRow(
+                            icon: Icons.privacy_tip_rounded,
+                            iconColor: const Color(0xFF00E5FF),
+                            title: 'Privacy Policy',
+                            subtitle: 'Terms of service & privacy security',
+                            onTap: controller.showPrivacyPolicy,
+                          ),
+                          if (showAdPrivacy) ...[
+                            _buildDivider(),
+                            _buildNavActionRow(
+                              icon: Icons.admin_panel_settings_rounded,
+                              iconColor: const Color(0xFFFFB300),
+                              title: 'Ad Privacy Options',
+                              subtitle: 'Manage your ad consent preferences',
+                              onTap: controller.openAdPrivacyOptions,
+                            ),
+                          ],
+                          _buildDivider(),
+                          _buildNavActionRow(
+                            icon: Icons.system_update_rounded,
+                            iconColor: const Color(0xFF42A5F5),
+                            title: 'Update App',
+                            subtitle: 'Get the latest features & new levels',
+                            onTap: controller.updateApp,
+                          ),
+                          _buildDivider(),
+                          _buildNavActionRow(
+                            icon: Icons.star_rounded,
+                            iconColor: const Color(0xFFFFD700),
+                            title: 'Rate App',
+                            subtitle: 'Support us with a 5-star review',
+                            onTap: controller.rateApp,
+                          ),
+                          _buildDivider(),
+                          _buildNavActionRow(
+                            icon: Icons.share_rounded,
+                            iconColor: const Color(0xFF00E676),
+                            title: 'Share With Friends',
+                            subtitle: 'Invite friends to beat Level 120',
+                            onTap: controller.shareApp,
+                          ),
+                        ]);
+                      }),
 
                       const SizedBox(height: 20),
 
                       // Section 3: Danger Zone
                       _buildSectionLabel('GAME DATA'),
                       const SizedBox(height: 8),
-                      _buildDangerCard(
-                        icon: Icons.delete_forever_rounded,
-                        title: 'Reset Progress',
-                        subtitle: 'Clear all unlocked levels, coins & skins',
-                        onTap: controller.confirmResetProgress,
-                      ),
+                      Obx(() {
+                        final isSignedIn = storage.userEmail.value.isNotEmpty;
+                        if (isSignedIn) {
+                          return _buildDangerCard(
+                            icon: Icons.person_remove_rounded,
+                            title: 'Delete Account & Data',
+                            subtitle:
+                                'Permanently delete account, cloud save & local data',
+                            badgeText: 'DELETE',
+                            onTap: controller.confirmDeleteAccount,
+                          );
+                        }
+                        return _buildDangerCard(
+                          icon: Icons.delete_forever_rounded,
+                          title: 'Reset Progress',
+                          subtitle: 'Clear all unlocked levels, coins & skins',
+                          badgeText: 'RESET',
+                          onTap: controller.confirmResetProgress,
+                        );
+                      }),
 
                       const SizedBox(height: 28),
 
@@ -935,7 +964,7 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  /// App Background Theme selector card (applies across app except Home)
+  /// App Background Theme selector card (collapsible dropdown; applies across app except Home)
   Widget _buildAppThemeCard(StorageService storage) {
     return Obx(() {
       final activeTheme = storage.activeAppBackgroundTheme;
@@ -962,61 +991,131 @@ class _SettingsViewState extends State<SettingsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: activePalette.accentColor.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: activePalette.accentColor.withValues(alpha: 0.35),
-                      width: 1,
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                AudioService.to.playButtonClick();
+                setState(() {
+                  _isAppThemeExpanded = !_isAppThemeExpanded;
+                });
+              },
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: activePalette.accentColor.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: activePalette.accentColor.withValues(alpha: 0.35),
+                        width: 1,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.palette_rounded,
+                      color: activePalette.accentColor,
+                      size: 22,
                     ),
                   ),
-                  child: Icon(
-                    Icons.palette_rounded,
-                    color: activePalette.accentColor,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'App Background Theme',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'App Background Theme',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Applies across app (Home stays dynamic)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
+                        const SizedBox(height: 2),
+                        Text(
+                          _isAppThemeExpanded
+                              ? 'Applies across app (Home stays dynamic)'
+                              : '${activeTheme.title} • Tap to choose',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: _isAppThemeExpanded
+                                ? AppColors.textSecondary
+                                : activePalette.accentColor
+                                    .withValues(alpha: 0.92),
+                            fontWeight: _isAppThemeExpanded
+                                ? FontWeight.w400
+                                : FontWeight.w600,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: activePalette.accentColor.withValues(alpha: 0.35),
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: [
+                                activePalette.gradientColors[0],
+                                activePalette.accentColor,
+                              ],
+                            ),
+                            border: Border.all(color: Colors.white38, width: 0.8),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        AnimatedRotation(
+                          turns: _isAppThemeExpanded ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOut,
+                          child: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: Colors.white70,
+                            size: 20,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 14),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                const spacing = 10.0;
-                final itemWidth = (constraints.maxWidth - spacing) / 2;
+            AnimatedSize(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _isAppThemeExpanded
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          const spacing = 10.0;
+                          final itemWidth = (constraints.maxWidth - spacing) / 2;
 
-                return Wrap(
-                  spacing: spacing,
-                  runSpacing: spacing,
-                  children: themes.map((theme) {
+                          return Wrap(
+                            spacing: spacing,
+                            runSpacing: spacing,
+                            children: themes.map((theme) {
                     final palette = AppScreenBackground.paletteFor(theme);
                     final isSelected = theme == activeTheme;
 
@@ -1160,6 +1259,9 @@ class _SettingsViewState extends State<SettingsView> {
                 );
               },
             ),
+                  )
+                : const SizedBox(width: double.infinity, height: 0),
+            ),
           ],
         ),
       );
@@ -1237,12 +1339,13 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  /// Danger Card for Reset Progress
+  /// Danger Card for Reset Progress / Account Deletion
   Widget _buildDangerCard({
     required IconData icon,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
+    String badgeText = 'RESET',
   }) {
     return GestureDetector(
       onTap: onTap,
@@ -1276,9 +1379,9 @@ class _SettingsViewState extends State<SettingsView> {
                   width: 1,
                 ),
               ),
-              child: const Icon(
-                Icons.delete_forever_rounded,
-                color: Color(0xFFFF5252),
+              child: Icon(
+                icon,
+                color: const Color(0xFFFF5252),
                 size: 24,
               ),
             ),
@@ -1318,12 +1421,12 @@ class _SettingsViewState extends State<SettingsView> {
                     width: 1,
                   ),
                 ),
-                child: const FittedBox(
+                child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    'RESET',
+                    badgeText,
                     maxLines: 1,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w900,
                       color: Color(0xFFFF8A80),

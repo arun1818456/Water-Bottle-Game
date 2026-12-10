@@ -969,7 +969,7 @@ class _AnimatedHomeScenePainter extends CustomPainter {
     double twoPi,
   ) {
     final bobY = sin(p * twoPi * 3.0) * (h * 0.004);
-    final center = Offset(w * 0.5, h * 0.21 + bobY);
+    final center = Offset(w * 0.5, h * 0.222 + bobY);
     final titleScale = min(w / 370.0, h / 760.0).clamp(0.72, 1.32);
 
     // 1 & 3 & 4 (static 3D emblem layers) cached once per titleScale in a ui.Picture
@@ -980,7 +980,13 @@ class _AnimatedHomeScenePainter extends CustomPainter {
     canvas.restore();
 
     // 2. Curved water-splash swoosh beneath the title
-    _drawTitleWaterSplash(canvas, center + Offset(0, 44 * titleScale), titleScale, p, twoPi);
+    _drawTitleWaterSplash(
+      canvas,
+      center + Offset(0, 46 * titleScale),
+      titleScale,
+      p,
+      twoPi,
+    );
 
     // 5. Periodic diagonal specular sheen across WATER / BOTTLE (only when visible)
     final sheenPhase = (p * 4.0) % 1.0;
@@ -989,7 +995,7 @@ class _AnimatedHomeScenePainter extends CustomPainter {
       _paintTextSheen(
         canvas,
         text: 'WATER',
-        center: Offset(center.dx, center.dy - 8 * titleScale),
+        center: Offset(center.dx, center.dy - 6 * titleScale),
         fontSize: 38 * titleScale,
         letterSpacing: 2.2 * titleScale,
         textSize: cached.waterSize,
@@ -998,7 +1004,7 @@ class _AnimatedHomeScenePainter extends CustomPainter {
       _paintTextSheen(
         canvas,
         text: 'BOTTLE',
-        center: Offset(center.dx, center.dy + 26 * titleScale),
+        center: Offset(center.dx, center.dy + 28 * titleScale),
         fontSize: 32 * titleScale,
         letterSpacing: 2.0 * titleScale,
         textSize: cached.bottleSize,
@@ -1006,18 +1012,24 @@ class _AnimatedHomeScenePainter extends CustomPainter {
       );
     }
 
-    // Cute sparkling 4-point stars flanking the logo
+    // Cute sparkling 4-point stars flanking the logo & AIS crest
     _drawFourPointSparkle(
       canvas,
-      center: Offset(center.dx - 102 * titleScale, center.dy - 14 * titleScale),
+      center: Offset(center.dx - 104 * titleScale, center.dy - 12 * titleScale),
       radius: 7.5 * titleScale * (0.75 + 0.25 * sin(p * twoPi * 6.0)),
       color: const Color(0xFFFFFFFF),
     );
     _drawFourPointSparkle(
       canvas,
-      center: Offset(center.dx + 104 * titleScale, center.dy + 16 * titleScale),
+      center: Offset(center.dx + 106 * titleScale, center.dy + 18 * titleScale),
       radius: 8.5 * titleScale * (0.75 + 0.25 * cos(p * twoPi * 6.0)),
       color: const Color(0xFFFFEE88),
+    );
+    _drawFourPointSparkle(
+      canvas,
+      center: Offset(center.dx + 48 * titleScale, center.dy - 54 * titleScale),
+      radius: 5.2 * titleScale * (0.7 + 0.3 * sin(p * twoPi * 6.0 + 1.2)),
+      color: const Color(0xFF9BF6FF),
     );
   }
 
@@ -1994,100 +2006,31 @@ class _TitlePictureCache {
     // 1. Soft sunlit cloud-glow behind the floating logo (no boxy frame)
     canvas.drawOval(
       Rect.fromCenter(
-        center: Offset(0, 6 * titleScale),
-        width: 270 * titleScale,
-        height: 112 * titleScale,
+        center: Offset(0, 2 * titleScale),
+        width: 278 * titleScale,
+        height: 128 * titleScale,
       ),
       Paint()
         ..shader = RadialGradient(
           colors: [
-            Colors.white.withValues(alpha: 0.42),
-            const Color(0xFF7BEFFF).withValues(alpha: 0.18),
+            Colors.white.withValues(alpha: 0.44),
+            const Color(0xFF7BEFFF).withValues(alpha: 0.20),
             Colors.transparent,
           ],
           stops: const [0.0, 0.55, 1.0],
         ).createShader(
           Rect.fromCenter(
-            center: Offset(0, 6 * titleScale),
-            width: 270 * titleScale,
-            height: 112 * titleScale,
+            center: Offset(0, 2 * titleScale),
+            width: 278 * titleScale,
+            height: 128 * titleScale,
           ),
         ),
-    );
-
-    // 2. Sleek "AIS" pill crest above WATER
-    final pillCenter = Offset(0, -36 * titleScale);
-    final pillRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: pillCenter,
-        width: 70 * titleScale,
-        height: 20 * titleScale,
-      ),
-      Radius.circular(11 * titleScale),
-    );
-    canvas.drawRRect(
-      pillRect.shift(Offset(0, 2.5 * titleScale)),
-      Paint()..color = const Color(0xFF011657).withValues(alpha: 0.45),
-    );
-    canvas.drawRRect(
-      pillRect,
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xFF0B69F2), Color(0xFF022B8A)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ).createShader(pillRect.outerRect),
-    );
-    canvas.drawRRect(
-      pillRect,
-      Paint()
-        ..color = const Color(0xFF8EF4FF).withValues(alpha: 0.95)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5 * titleScale,
-    );
-
-    final dropX = pillCenter.dx - 20 * titleScale;
-    final dropY = pillCenter.dy;
-    final dropR = 3.8 * titleScale;
-    final miniDrop = Path()
-      ..moveTo(dropX, dropY - dropR * 1.45)
-      ..quadraticBezierTo(dropX + dropR * 1.35, dropY + dropR * 0.2, dropX, dropY + dropR * 1.1)
-      ..quadraticBezierTo(dropX - dropR * 1.35, dropY + dropR * 0.2, dropX, dropY - dropR * 1.45)
-      ..close();
-    canvas.drawPath(miniDrop, Paint()..color = const Color(0xFF5CF2FF));
-
-    final aisPainter = TextPainter(
-      text: TextSpan(
-        text: 'AIS',
-        style: TextStyle(
-          fontSize: 11.5 * titleScale,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 2.6 * titleScale,
-          color: Colors.white,
-          height: 1.0,
-          shadows: [
-            Shadow(
-              color: const Color(0xFF01124B),
-              offset: Offset(0, 1.4 * titleScale),
-              blurRadius: 2.0,
-            ),
-          ],
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    aisPainter.paint(
-      canvas,
-      Offset(
-        pillCenter.dx - aisPainter.width / 2 + 5 * titleScale,
-        pillCenter.dy - aisPainter.height / 2,
-      ),
     );
 
     final waterSize = _recordStyledText(
       canvas,
       text: 'WATER',
-      center: Offset(0, -8 * titleScale),
+      center: Offset(0, -6 * titleScale),
       fontSize: 38 * titleScale,
       letterSpacing: 2.2 * titleScale,
       strokeWidth: 7.8 * titleScale,
@@ -2101,7 +2044,7 @@ class _TitlePictureCache {
     final bottleSize = _recordStyledText(
       canvas,
       text: 'BOTTLE',
-      center: Offset(0, 26 * titleScale),
+      center: Offset(0, 28 * titleScale),
       fontSize: 32 * titleScale,
       letterSpacing: 2.0 * titleScale,
       strokeWidth: 7.0 * titleScale,
@@ -2110,6 +2053,162 @@ class _TitlePictureCache {
       bottomColor: const Color(0xFFFF9500),
       extrudeDepth: 4.2 * titleScale,
       titleScale: titleScale,
+    );
+
+    // 2. Elevated jewel-glass "AIS" crest cleanly above WATER (zero overlap)
+    final pillCenter = Offset(0, -47 * titleScale);
+    final pillRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: pillCenter,
+        width: 84 * titleScale,
+        height: 22 * titleScale,
+      ),
+      Radius.circular(12 * titleScale),
+    );
+
+    // Soft cyan outer aura + crisp drop shadow
+    canvas.drawRRect(
+      pillRect.inflate(1.5 * titleScale),
+      Paint()
+        ..color = const Color(0xFF47E5FF).withValues(alpha: 0.32)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 5 * titleScale),
+    );
+    canvas.drawRRect(
+      pillRect.shift(Offset(0, 2.4 * titleScale)),
+      Paint()..color = const Color(0xFF01134A).withValues(alpha: 0.55),
+    );
+
+    // Royal sapphire jewel fill
+    canvas.drawRRect(
+      pillRect,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [
+            Color(0xFF1EA2FF),
+            Color(0xFF0952D6),
+            Color(0xFF03217A),
+          ],
+          stops: [0.0, 0.52, 1.0],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(pillRect.outerRect),
+    );
+
+    // Top-half glossy glass reflection inside the pill
+    canvas.save();
+    canvas.clipRRect(pillRect);
+    canvas.drawRect(
+      Rect.fromLTWH(
+        pillRect.left,
+        pillRect.top,
+        pillRect.width,
+        pillRect.height * 0.52,
+      ),
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Colors.white.withValues(alpha: 0.34),
+            Colors.white.withValues(alpha: 0.04),
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(pillRect.outerRect),
+    );
+    canvas.restore();
+
+    // Shimmering aqua-gold gradient rim
+    canvas.drawRRect(
+      pillRect,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [
+            Color(0xFF9BF6FF),
+            Color(0xFFFFE57F),
+            Color(0xFF9BF6FF),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(pillRect.outerRect)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6 * titleScale,
+    );
+
+    // Left: glossy mini water droplet with specular dot
+    final dropX = pillCenter.dx - 25 * titleScale;
+    final dropY = pillCenter.dy + 0.4 * titleScale;
+    final dropR = 4.0 * titleScale;
+    final miniDrop = Path()
+      ..moveTo(dropX, dropY - dropR * 1.45)
+      ..quadraticBezierTo(
+        dropX + dropR * 1.35,
+        dropY + dropR * 0.2,
+        dropX,
+        dropY + dropR * 1.1,
+      )
+      ..quadraticBezierTo(
+        dropX - dropR * 1.35,
+        dropY + dropR * 0.2,
+        dropX,
+        dropY - dropR * 1.45,
+      )
+      ..close();
+    canvas.drawPath(
+      miniDrop,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFFFFFFFF), Color(0xFF42EAFF)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(
+          Rect.fromCircle(center: Offset(dropX, dropY), radius: dropR * 1.4),
+        ),
+    );
+    canvas.drawCircle(
+      Offset(dropX - dropR * 0.28, dropY + dropR * 0.05),
+      dropR * 0.28,
+      Paint()..color = Colors.white,
+    );
+
+    // Right: matching 4-point golden star accent to balance the crest
+    final starX = pillCenter.dx + 25.5 * titleScale;
+    final starY = pillCenter.dy;
+    final starR = 4.2 * titleScale;
+    final starPath = Path()
+      ..moveTo(starX, starY - starR)
+      ..quadraticBezierTo(starX, starY, starX + starR, starY)
+      ..quadraticBezierTo(starX, starY, starX, starY + starR)
+      ..quadraticBezierTo(starX, starY, starX - starR, starY)
+      ..quadraticBezierTo(starX, starY, starX, starY - starR)
+      ..close();
+    canvas.drawPath(starPath, Paint()..color = const Color(0xFFFFE57F));
+
+    // Centered crisp "AIS" lettering
+    final aisPainter = TextPainter(
+      text: TextSpan(
+        text: 'AIS',
+        style: TextStyle(
+          fontSize: 12.2 * titleScale,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 3.0 * titleScale,
+          color: Colors.white,
+          height: 1.0,
+          shadows: [
+            Shadow(
+              color: const Color(0xFF011042),
+              offset: Offset(0, 1.5 * titleScale),
+              blurRadius: 2.5,
+            ),
+          ],
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    aisPainter.paint(
+      canvas,
+      Offset(
+        pillCenter.dx - aisPainter.width / 2 + 1.2 * titleScale,
+        pillCenter.dy - aisPainter.height / 2,
+      ),
     );
 
     final record = _CachedTitleRecord(

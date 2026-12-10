@@ -372,6 +372,109 @@ class FirebaseService extends GetxService with WidgetsBindingObserver {
     }
   }
 
+  /// Re-authenticates the active Google user when Firebase requires a recent login
+  /// before sensitive operations such as account deletion.
+  Future<String?> _reauthenticateWithGoogle(User user) async {
+    try {
+      final GoogleSignInAccount? googleUser =
+          await _googleSignIn.signInSilently() ?? await _googleSignIn.signIn();
+      if (googleUser == null) {
+        return 'Re-authentication canceled. Please sign in again to delete your account.';
+      }
+
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
+      if (googleAuth.idToken == null && googleAuth.accessToken == null) {
+        return 'Google re-authentication failed: missing authentication token.';
+      }
+
+      final AuthCredential credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+      await user.reauthenticateWithCredential(credential);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return e.message ?? 'Re-authentication failed.';
+    } catch (e) {
+      return 'Re-authentication error: $e';
+    }
+  }
+
+  /// Permanently deletes the signed-in user's Cloud Firestore document
+  /// (`users/{uid}`), Firebase Auth account, and local device progress.
+  /// Returns `null` on success, or an error message if deletion failed/canceled.
+  Future<String?> deleteAccount() async {
+    if (!_isInitialized || _auth == null || _db == null) {
+      return 'Firebase is not initialized. Please check your connection and try again.';
+    }
+
+    final User? user = _auth!.currentUser;
+    if (user == null) {
+      return 'You must be signed in to delete your account.';
+    }
+
+    final String uid = user.uid;
+    _isSigningIn = true;
+
+    try {
+      // Proactively refresh Google credentials if sign-in is older than 5 minutes
+      // so we don't delete Firestore data and then fail user.delete() with requires-recent-login.
+      final lastSignIn = user.metadata.lastSignInTime;
+      final isSessionStale = lastSignIn == null ||
+          DateTime.now().toUtc().difference(lastSignIn.toUtc()) >
+              const Duration(minutes: 5);
+      if (isSessionStale) {
+        final reauthErr = await _reauthenticateWithGoogle(user);
+        if (reauthErr != null) {
+          return reauthErr;
+        }
+      }
+
+      // 1. Delete Cloud Firestore profile & leaderboard document while authenticated
+      await _db!.collection('users').doc(uid).delete();
+
+      // 2. Delete Firebase Auth user record (with fallback re-auth if server demands it)
+      try {
+        await user.delete();
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'requires-recent-login') {
+          final reauthErr = await _reauthenticateWithGoogle(user);
+          if (reauthErr != null) {
+            return reauthErr;
+          }
+          await user.delete();
+        } else {
+          rethrow;
+        }
+      }
+
+      // 3. Sign out Google session and wipe local device data & cached leaderboard
+      try {
+        await _googleSignIn.signOut();
+      } catch (_) {}
+      try {
+        await _auth?.signOut();
+      } catch (_) {}
+
+      await StorageService.to.resetGameProgressForSignOut();
+      _isCloudDirty = false;
+      _lastSyncTime = null;
+      _restoredUidInSession = null;
+      invalidateLeaderboardCache();
+
+      debugPrint('FirebaseService: Account and cloud data deleted for $uid.');
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return e.message ?? 'Failed to delete account.';
+    } catch (e) {
+      debugPrint('FirebaseService: deleteAccount error: $e');
+      return 'Failed to delete account: $e';
+    } finally {
+      _isSigningIn = false;
+    }
+  }
+
   /// Clears in-memory leaderboard cache
   void invalidateLeaderboardCache() {
     _cachedLeaderboard = null;

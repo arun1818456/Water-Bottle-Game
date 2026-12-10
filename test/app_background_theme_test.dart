@@ -119,6 +119,14 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('App Background Theme'), findsOneWidget);
+    // Collapsed by default
+    expect(find.text('Emerald Lagoon'), findsNothing);
+
+    // Open dropdown
+    await tester.ensureVisible(find.text('App Background Theme'));
+    await tester.pump();
+    await tester.tap(find.text('App Background Theme'));
+    await tester.pumpAndSettle();
 
     final emeraldTile = find.text('Emerald Lagoon');
     await tester.scrollUntilVisible(
@@ -135,6 +143,13 @@ void main() {
       StorageService.to.activeAppBackgroundTheme,
       equals(AppBackgroundThemeType.emeraldLagoon),
     );
+
+    // Collapse dropdown again
+    await tester.ensureVisible(find.text('App Background Theme'));
+    await tester.pump();
+    await tester.tap(find.text('App Background Theme'));
+    await tester.pumpAndSettle();
+    expect(find.text('Emerald Lagoon'), findsNothing);
 
     // Home screen keeps its own dynamic time-of-day backdrop
     await tester.pumpWidget(const GetMaterialApp(home: HomeView()));
@@ -169,6 +184,13 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 250));
+      await tester.scrollUntilVisible(
+        find.text('App Background Theme'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('App Background Theme'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Obsidian Gold'),
         200,

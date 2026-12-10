@@ -61,7 +61,10 @@ class _ProfileAuthDialogState extends State<ProfileAuthDialog> {
     );
     if (confirmed != true) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
     await FirebaseService.to.signOut();
     if (Get.isRegistered<LeaderboardController>()) {
       Get.find<LeaderboardController>().refreshLeaderboard(invalidateCache: true);
@@ -76,6 +79,43 @@ class _ProfileAuthDialogState extends State<ProfileAuthDialog> {
       colorText: Colors.white,
       duration: const Duration(seconds: 3),
     );
+  }
+
+  Future<void> _handleDeleteAccount() async {
+    if (_isLoading) return;
+    AudioService.to.playButtonClick();
+    final confirmed = await Get.dialog<bool>(
+      const _DeleteAccountConfirmDialog(),
+      barrierDismissible: true,
+    );
+    if (confirmed != true) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    final err = await FirebaseService.to.deleteAccount();
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (err == null) {
+      if (Get.isRegistered<LeaderboardController>()) {
+        Get.find<LeaderboardController>().refreshLeaderboard(invalidateCache: true);
+      }
+      Get.back();
+      Get.snackbar(
+        'Account Deleted',
+        'Your Firebase account, cloud progress, and leaderboard entry have been permanently deleted.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF0F172A).withValues(alpha: 0.95),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 4),
+      );
+    } else {
+      setState(() => _errorMessage = err);
+    }
   }
 
   @override
@@ -450,11 +490,88 @@ class _ProfileAuthDialogState extends State<ProfileAuthDialog> {
                             ),
                           ),
 
+                          if (_errorMessage != null) ...[
+                            const SizedBox(height: 14),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF5252).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFFF5252)),
+                              ),
+                              child: Text(
+                                _errorMessage!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFFFF8A8A),
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+
                           const SizedBox(height: 18),
 
                           // Sign Out CTA Button
                           GestureDetector(
-                            onTap: _handleSignOut,
+                            onTap: _isLoading ? null : _handleSignOut,
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: _isLoading
+                                  ? const Center(
+                                      child: SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          valueColor: AlwaysStoppedAnimation<Color>(
+                                              Color(0xFF00E5FF)),
+                                        ),
+                                      ),
+                                    )
+                                  : const Padding(
+                                      padding: EdgeInsets.symmetric(horizontal: 12),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              Icons.logout_rounded,
+                                              color: Color(0xFF80D8FF),
+                                              size: 16,
+                                            ),
+                                            SizedBox(width: 8),
+                                            Text(
+                                              'Sign Out From Google',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w800,
+                                                color: Color(0xFF80D8FF),
+                                                letterSpacing: 0.4,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 10),
+
+                          // Permanent Account & Cloud Data Deletion CTA
+                          GestureDetector(
+                            onTap: _isLoading ? null : _handleDeleteAccount,
                             child: Container(
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -473,18 +590,18 @@ class _ProfileAuthDialogState extends State<ProfileAuthDialog> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(
-                                        Icons.logout_rounded,
+                                        Icons.delete_forever_rounded,
                                         color: Color(0xFFFF8A8A),
-                                        size: 16,
+                                        size: 17,
                                       ),
                                       SizedBox(width: 8),
                                       Text(
-                                        'Sign Out From Google',
+                                        'Delete Account & Cloud Data',
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w800,
                                           color: Color(0xFFFF8A8A),
-                                          letterSpacing: 0.4,
+                                          letterSpacing: 0.3,
                                         ),
                                       ),
                                     ],
@@ -842,6 +959,161 @@ class _SignOutConfirmDialog extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DeleteAccountConfirmDialog extends StatelessWidget {
+  const _DeleteAccountConfirmDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 26),
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF281018), Color(0xFF12080E)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: const Color(0xFFFF5252).withValues(alpha: 0.7),
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFF5252).withValues(alpha: 0.28),
+              blurRadius: 24,
+            ),
+            const BoxShadow(
+              color: Colors.black87,
+              blurRadius: 20,
+              offset: Offset(0, 10),
+            ),
+          ],
+        ),
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFFFF5252).withValues(alpha: 0.18),
+                  border: Border.all(color: const Color(0xFFFF5252), width: 1.5),
+                ),
+                child: const Icon(
+                  Icons.delete_forever_rounded,
+                  color: Color(0xFFFF8A8A),
+                  size: 30,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Delete Account?',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'This will permanently delete your Firebase account, cloud save (levels, stars, coins, skins), and global leaderboard entry, and clear local progress on this device.\n\nThis action cannot be undone.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Colors.white.withValues(alpha: 0.8),
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        AudioService.to.playButtonClick();
+                        Get.back(result: false);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.white24),
+                        ),
+                        child: const Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Cancel',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        AudioService.to.playButtonClick();
+                        Get.back(result: true);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFF5252), Color(0xFFD50000)],
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFFF5252).withValues(alpha: 0.4),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Delete Forever',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

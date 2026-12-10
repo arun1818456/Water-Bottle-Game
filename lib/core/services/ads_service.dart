@@ -87,6 +87,8 @@ class AdsService extends GetxService with WidgetsBindingObserver {
   bool _isInitialized = false;
   bool _consentChecked = false;
   bool _canRequestAds = false;
+  final RxBool isPrivacyOptionsRequired = false.obs;
+  bool get canRequestAds => _canRequestAds;
   Future<void>? _inFlightConsent;
   Future<void>? _inFlightInit;
   DateTime? _lastInitAttemptAt;
@@ -272,6 +274,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
                 });
               }
               _canRequestAds = await ConsentInformation.instance.canRequestAds();
+              await _refreshPrivacyOptionsRequirement();
               _consentChecked = true;
             } catch (e) {
               debugPrint('AdsService: Consent form exception: $e');
@@ -280,6 +283,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
               } catch (_) {
                 _canRequestAds = false;
               }
+              await _refreshPrivacyOptionsRequirement();
             }
             if (!completer.isCompleted) completer.complete();
           },
@@ -290,6 +294,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
             } catch (_) {
               _canRequestAds = false;
             }
+            await _refreshPrivacyOptionsRequirement();
             if (!completer.isCompleted) completer.complete();
           },
         );
@@ -301,16 +306,92 @@ class AdsService extends GetxService with WidgetsBindingObserver {
             } catch (_) {
               _canRequestAds = false;
             }
+            await _refreshPrivacyOptionsRequirement();
           },
         );
       } catch (e) {
         debugPrint('AdsService: Consent check error: $e');
         _canRequestAds = false;
+        isPrivacyOptionsRequired.value = false;
       } finally {
         _inFlightConsent = null;
       }
     }();
     return _inFlightConsent!;
+  }
+
+  Future<void> _refreshPrivacyOptionsRequirement() async {
+    if (kIsWeb || _isDisposed) {
+      isPrivacyOptionsRequired.value = false;
+      return;
+    }
+    try {
+      final status = await ConsentInformation.instance
+          .getPrivacyOptionsRequirementStatus();
+      if (!_isDisposed) {
+        isPrivacyOptionsRequired.value =
+            status == PrivacyOptionsRequirementStatus.required;
+      }
+    } catch (e) {
+      debugPrint('AdsService: Privacy options status check failed: $e');
+      if (!_isDisposed) {
+        isPrivacyOptionsRequired.value = false;
+      }
+    }
+  }
+
+  /// Refreshes [isPrivacyOptionsRequired] from Google UMP's cached/latest status.
+  Future<void> refreshPrivacyOptionsStatus() async {
+    if (kIsWeb || _isDisposed) {
+      isPrivacyOptionsRequired.value = false;
+      return;
+    }
+    if (_inFlightConsent != null) {
+      await _inFlightConsent!;
+    }
+    await _refreshPrivacyOptionsRequirement();
+  }
+
+  /// Opens Google UMP's Privacy Options form so users in regulated regions
+  /// (GDPR / US state privacy laws) can update or withdraw their ad consent.
+  /// Returns `null` on success, or a user-friendly error message on failure.
+  Future<String?> showPrivacyOptionsForm() async {
+    if (kIsWeb) {
+      return 'Ad privacy options are not available on web.';
+    }
+    try {
+      FormError? formError;
+      await ConsentForm.showPrivacyOptionsForm((error) {
+        formError = error;
+      });
+      if (_isDisposed) return formError?.message;
+
+      try {
+        _canRequestAds = await ConsentInformation.instance.canRequestAds();
+      } catch (_) {
+        _canRequestAds = false;
+      }
+      await _refreshPrivacyOptionsRequirement();
+
+      if (_canRequestAds &&
+          !_isDisposed &&
+          (Platform.isAndroid || Platform.isIOS)) {
+        if (!_isInitialized) {
+          await _ensureMobileAdsInitialized();
+        }
+        if (!_isDisposed) {
+          loadHomeBanner();
+          loadGameBanner();
+          _loadInterstitialAd();
+          _loadRewardedAd();
+        }
+      }
+
+      return formError?.message;
+    } catch (e) {
+      debugPrint('AdsService: Privacy options form failed: $e');
+      return 'Unable to open ad privacy options right now. Please try again later.';
+    }
   }
 
   Future<void> _ensureMobileAdsInitialized() async {
