@@ -297,7 +297,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                 ),
                               ),
 
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 14),
 
                               // AdMob Banner at bottom of home screen
                               controller.ads.getHomeBannerWidget(),

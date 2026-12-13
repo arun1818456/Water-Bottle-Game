@@ -70,7 +70,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
   /// Minimum gap between an interstitial and any previous full-screen ad.
   static const Duration _minInterstitialGap = Duration(seconds: 30);
 
-  /// How long the "Opening Sponsor Ad..." loader waits for an on-demand rewarded ad.
+  /// How long the "Opening Video Ad..." loader waits for an on-demand rewarded ad.
   static const Duration _rewardedOnDemandTimeout = Duration(seconds: 4);
 
   /// Refresh interval for the continuous bottom banner while on the Game Screen.
@@ -1350,12 +1350,40 @@ class _BannerAdSlotState extends State<_BannerAdSlot> {
 
       return Center(
         child: Container(
-          width: ad.size.width.toDouble(),
-          height: ad.size.height.toDouble(),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
-          clipBehavior: Clip.antiAlias,
-          // Key by ad instance so a reloaded banner gets a fresh AdWidget.
-          child: AdWidget(key: ObjectKey(ad), ad: ad),
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
+          decoration: BoxDecoration(
+            color: const Color(0xFF061120).withValues(alpha: 0.92),
+            border: Border(
+              top: BorderSide(
+                color: Colors.white.withValues(alpha: 0.16),
+                width: 1,
+              ),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 2),
+                child: Text(
+                  'ADVERTISEMENT',
+                  style: TextStyle(
+                    fontSize: 7.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.8,
+                    color: Colors.white54,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: ad.size.width.toDouble(),
+                height: ad.size.height.toDouble(),
+                // Key by ad instance so a reloaded banner gets a fresh AdWidget.
+                child: AdWidget(key: ObjectKey(ad), ad: ad),
+              ),
+            ],
+          ),
         ),
       );
     });
@@ -1394,7 +1422,7 @@ class _AdLoaderDialog extends StatelessWidget {
             ),
             const SizedBox(width: 14),
             const Text(
-              'Opening Sponsor Ad...',
+              'Opening Video Ad...',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 14,

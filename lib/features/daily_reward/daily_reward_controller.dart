@@ -465,7 +465,7 @@ class _DailyCelebrationDialogState extends State<_DailyCelebrationDialog> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            _isProcessingAd ? 'Loading Ad...' : 'Double Reward (2x)',
+                            _isProcessingAd ? 'Loading Ad...' : 'Watch Ad • 2x Reward',
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,

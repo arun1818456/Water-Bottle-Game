@@ -304,7 +304,7 @@ class _VictoryDialogState extends State<VictoryDialog> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            _isProcessingAd ? 'Loading Ad...' : 'Double Coins (2x)',
+                            _isProcessingAd ? 'Loading Ad...' : 'Watch Ad • 2x Coins',
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,

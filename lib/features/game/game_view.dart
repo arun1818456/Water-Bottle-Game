@@ -904,6 +904,7 @@ class _GameViewState extends State<GameView> {
   Widget _buildBannerAdContainer() {
     return Container(
       width: double.infinity,
+      padding: const EdgeInsets.only(top: 6),
       color: Colors.transparent,
       child: Center(
         child: AdsService.to.getGameBannerWidget(),

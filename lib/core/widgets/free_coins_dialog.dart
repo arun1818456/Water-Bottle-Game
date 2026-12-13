@@ -276,7 +276,7 @@ class _FreeCoinsDialogState extends State<FreeCoinsDialog> {
 
             // Subtitle Description
             Text(
-              'Watch a short video sponsor to earn +$rewardCoinsAmount gold coins instantly! Use coins to unlock exclusive bottles and themes in the shop.',
+              'Watch a short video ad to earn +$rewardCoinsAmount gold coins instantly! Use coins to unlock exclusive bottles and themes in the shop.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12,
