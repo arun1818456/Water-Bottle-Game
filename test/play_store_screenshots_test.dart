@@ -940,8 +940,8 @@ void main() {
           config: const _PosterConfig(
             fileName: '02_gameplay_puzzle.png',
             badge: '600+ HANDCRAFTED LEVELS',
-            line1: 'COLORFUL',
-            line2: 'PUZZLE FUN',
+            line1: 'STRATEGIC',
+            line2: 'LIQUID PUZZLE',
             subtitle: 'Animated themes, custom shapes & tall bottles',
             bgGradient: [
               Color(0xFF031B26),

@@ -883,7 +883,7 @@ class _ShopViewState extends State<ShopView> {
         );
       case BackgroundThemeType.candyLand:
         return const LinearGradient(
-          colors: [Color(0xFFFF79C6), Color(0xFFFFB7E4), Color(0xFFFF5CA8)],
+          colors: [Color(0xFF28123D), Color(0xFFC85B79), Color(0xFF3A1A3B)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         );

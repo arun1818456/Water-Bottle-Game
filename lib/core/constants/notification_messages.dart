@@ -12,26 +12,26 @@ class NotificationMessages {
   NotificationMessages._();
 
   static const List<NotificationMessage> pool = [
-    // --- 1 to 20: Funny & Quirky Water Bottle Personas ---
+    // --- 1 to 20: Clever & Engaging Water Puzzle Hooks ---
     NotificationMessage(
-      'The purple water is crying! 😭💜',
-      'It says it has nowhere to go until you open the game and sort it out!',
+      'Unfinished puzzle waiting! 🧪✨',
+      'One clever pour sequence is all it takes to sort the purple layer.',
     ),
     NotificationMessage(
-      'Red and Blue got into a fight! 🥊',
-      'Only you can separate them into clean bottles. Quick, peacekeeper!',
+      'Red and Blue are tangled up! 🧩',
+      'Use an empty flask strategically to separate every layer cleanly.',
     ),
     NotificationMessage(
-      'Bottle 4 has trust issues 🧪',
-      'It was waiting for yellow, but green showed up. Come fix this mess!',
+      'Bottle 4 needs a clean plan 🧪',
+      'Yellow is trapped beneath green — can you find the winning move order?',
     ),
     NotificationMessage(
-      'Hey, you left the tap running! 🚰',
-      'Just kidding, but your colors are totally unorganized right now.',
+      'Ready for a quick mental reset? 💧',
+      'Take two calm minutes to organize the mixed layers on your board.',
     ),
     NotificationMessage(
-      'Water bottles on strike! 🪧',
-      'They refuse to pour themselves without their favorite master solver.',
+      'Your bottles await a master strategist 🎯',
+      'Step back in and clear the next stage without using a single hint.',
     ),
     NotificationMessage(
       'Your brain called... 🧠📞',
@@ -39,59 +39,59 @@ class NotificationMessages {
     ),
     NotificationMessage(
       'Breaking News: Colors Mixed Up! 🚨',
-      'Scientists baffled as green and yellow refuse to sort themselves.',
+      'Green and yellow are locked in a tricky pattern — time to untangle them.',
     ),
     NotificationMessage(
-      'Emergency bottle meeting called! 📢',
-      'All 5 bottles are waiting for your finger to make the final move.',
+      'Final move within reach! 📢',
+      'Plan two steps ahead and watch the whole shelf lock into place.',
     ),
     NotificationMessage(
-      'Psst... the orange liquid is bored 🍊',
-      'It wants to jump into the empty glass bottle right now!',
+      'Spot the key pour! 🍊',
+      'An empty glass bottle is open — route the orange layer right into it.',
     ),
     NotificationMessage(
-      'Are you really gonna leave us like this? 🥺',
-      'Half-sorted colors are giving us serious OCD vibes. Help us out!',
+      'Half-sorted shelves need closure! ✨',
+      'Clean up those remaining mixed layers and earn a 3-star clear.',
     ),
     NotificationMessage(
-      'Warning: Overflow Danger! ⚠️',
-      'Too much rainbow energy building up in bottle #3. Release it now!',
+      'Precision Pour Challenge ⚠️',
+      'Bottle #3 is packed with layers — unlock the sequence to clear it.',
     ),
     NotificationMessage(
       'Liquid Physics Test: Ready? 🌊',
       'Can you solve the next stage with zero undo moves? Prove it!',
     ),
     NotificationMessage(
-      'Even Sherlock couldn’t sort this bottle 🕵️‍♂️',
-      'Think your IQ is high enough? One level will tell the truth.',
+      'Even Sherlock would pause on this board 🕵️‍♂️',
+      'Think your logic is sharp enough? One level will tell the truth.',
     ),
     NotificationMessage(
-      'That clink sound is waiting for you 🥂',
-      'Tap, pour, and listen to the world’s most satisfying liquid sound.',
+      'That crisp glass chime awaits 🥂',
+      'Tap, pour, and enjoy the satisfying flow of perfectly sorted liquids.',
     ),
     NotificationMessage(
-      'Your phone feels lighter... 📱',
-      'Because all your bottles are thirsty for your next brilliant move!',
+      'Sharpen your focus in 60 seconds 📱',
+      'Your next stage is lined up and ready for a clean, tactical clear.',
     ),
     NotificationMessage(
-      'The neon blue liquid made a bet 💧',
-      'It bet you couldn’t complete the next level in under 60 seconds.',
+      'Beat the 60-second challenge 💧',
+      'Can you read the board and complete the next stage in under a minute?',
     ),
     NotificationMessage(
-      'Color therapy session ready! 🎨✨',
-      'Doctors recommend 3 minutes of bottle pouring for pure instant bliss.',
+      'Mindful color sorting session ready 🎨✨',
+      'Unwind for 3 minutes with smooth glass physics and calm liquid flow.',
     ),
     NotificationMessage(
-      'Empty bottle spotted lonely in corner 🫙',
-      'Fill it with glorious pure gold liquid before someone else does!',
+      'One empty flask, endless paths 🫙',
+      'Use your spare bottle wisely to isolate the gold liquid layer.',
     ),
     NotificationMessage(
-      'Who let the colors mix?! 🎨👀',
-      'Someone messed up the shelf. Time for the puzzle boss to step in.',
+      'Untangle the color stack 🎨👀',
+      'A tricky arrangement is waiting — step in and solve it cleanly.',
     ),
     NotificationMessage(
-      'Your fingers miss the tap-tap-pour! 👆💧',
-      'Come hear that crisp glass sound. Just one quick level!',
+      'Ready for a crisp tap-and-pour? 👆💧',
+      'Jump in for one relaxing logic puzzle and hear that glass clink.',
     ),
 
     // --- 21 to 40: Challenge & Curiosity Hooks ---

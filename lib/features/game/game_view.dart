@@ -595,8 +595,8 @@ class _GameViewState extends State<GameView> {
     if (bgType == BackgroundThemeType.candyLand.name) {
       return const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFFFF79C6), Color(0xFFFFE4F4), Color(0xFFD93182)],
-          stops: [0.0, 0.78, 1.0],
+          colors: [Color(0xFF28123D), Color(0xFFC85B79), Color(0xFF1B0920)],
+          stops: [0.0, 0.72, 1.0],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
