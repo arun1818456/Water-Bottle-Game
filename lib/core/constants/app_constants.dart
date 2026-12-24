@@ -4,7 +4,7 @@ class AppConstants {
 
   // App Metadata
   static const String appName = 'AIS Water Bottle';
-  static const String appVersion = '1.8.1';
+  static const String appVersion = '1.9.0';
 
   // Game Rules
   static const int maxBottleCapacity = 4;
@@ -90,7 +90,7 @@ enum BackgroundThemeType {
   coralReef('Coral Reef', 1200, 'Animated underwater coral reef with fish & light rays'),
   cozyStudio('Cozy Studio', 1400, 'Sunlit room with pendant lamp, plants & oak table'),
   waterfallValley('Waterfall Valley', 1600, 'Lush meadow with pine trees & cascading waterfall'),
-  candyLand('Candy Land', 1800, 'Pastel candy hills, cupcake house & sugar glaze'),
+  candyLand('Rose Pavilion', 1800, 'Pastel rose hills, sunset pavilion & twilight glow'),
   iceOcean('Ice Ocean', 2000, 'Arctic crystal cavern in ice blue, white & cyan'),
   sakuraNight('Sakura Night', 2400, 'Moonlit cherry blossoms, lanterns & pagoda lake');
 

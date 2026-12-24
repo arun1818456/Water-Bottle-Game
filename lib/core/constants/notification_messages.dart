@@ -238,15 +238,15 @@ class NotificationMessages {
       'Sort a rainbow, complete a bottle, and feel that instant dopamine.',
     ),
     NotificationMessage(
-      'Treat your brain to something colorful 🍬',
-      'Bright, playful liquids waiting for your gentle guidance.',
+      'Refresh your mind with vibrant colors ✨',
+      'Smooth, vibrant liquids waiting for your strategic moves.',
     ),
     NotificationMessage(
       'Peace and quiet in your pocket 🕊️',
       'Escape into the soothing world of liquid sorting for a few minutes.',
     ),
     NotificationMessage(
-      'A splash of happiness today! 🎈',
+      'A relaxing puzzle break today! ✨',
       'Let the vibrant water colors brighten up your afternoon.',
     ),
     NotificationMessage(

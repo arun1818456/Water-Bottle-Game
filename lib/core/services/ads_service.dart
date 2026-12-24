@@ -398,7 +398,7 @@ class AdsService extends GetxService with WidgetsBindingObserver {
     if (_isInitialized) return;
     final RequestConfiguration requestConfiguration = RequestConfiguration(
       ageRestrictedTreatment: AgeRestrictedTreatment.unspecified,
-      maxAdContentRating: MaxAdContentRating.pg,
+      maxAdContentRating: MaxAdContentRating.t,
     );
     await MobileAds.instance.updateRequestConfiguration(requestConfiguration);
     await MobileAds.instance.initialize();
