@@ -19,7 +19,7 @@ import 'features/levels/level_select_view.dart';
 import 'features/shop/shop_view.dart';
 import 'features/settings/settings_view.dart';
 import 'features/splash/splash_view.dart';
-
+ 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
