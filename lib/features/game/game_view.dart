@@ -170,6 +170,7 @@ class _GameViewState extends State<GameView> {
         final currentEffect = storage.equippedEffectStyle.value;
         final difficultyText = controller.difficulty.value;
         final moveHistoryCount = controller.moveHistory.length;
+        final isGameWon = controller.isGameWon.value;
         final extraBottleDisabled = controller.extraBottleDisabled;
         final hintCount = controller.hintUsedCount.value;
         final hasHiddenLayers = controller.hasHiddenLayers;
@@ -231,6 +232,7 @@ class _GameViewState extends State<GameView> {
                       context,
                       controller,
                       moveHistoryCount: moveHistoryCount,
+                      isGameWon: isGameWon,
                       extraBottleDisabled: extraBottleDisabled,
                       hintCount: hintCount,
                       hasHiddenLayers: hasHiddenLayers,
@@ -629,6 +631,7 @@ class _GameViewState extends State<GameView> {
     BuildContext context,
     GameController controller, {
     required int moveHistoryCount,
+    required bool isGameWon,
     required bool extraBottleDisabled,
     required int hintCount,
     required bool hasHiddenLayers,
@@ -709,7 +712,7 @@ class _GameViewState extends State<GameView> {
                       iconColor: const Color(0xFF7C4DFF),
                       badge: moveHistoryCount > 0 ? '$moveHistoryCount' : null,
                       badgeColor: const Color(0xFF7C4DFF),
-                      disabled: moveHistoryCount == 0,
+                      disabled: moveHistoryCount == 0 || isGameWon,
                       size: btnSize,
                       iconSize: btnIconSize,
                       onTap: () {

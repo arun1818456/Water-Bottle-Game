@@ -6,23 +6,24 @@ import '../../core/services/storage_service.dart';
 
 class LevelController extends GetxController {
   final storage = StorageService.to;
-  final RxInt selectedTab = 0.obs;
   bool _isNavigating = false;
   Timer? _navGuardTimer;
 
   List<int> get filteredLevelIds {
-    return List.generate(AppConstants.totalHandcraftedLevels, (i) => i + 1);
+    var maxLevel = AppConstants.totalHandcraftedLevels;
+    if (storage.unlockedLevel.value > maxLevel) {
+      maxLevel = storage.unlockedLevel.value;
+    }
+    for (final lvl in storage.levelStars.keys) {
+      if (lvl > maxLevel) maxLevel = lvl;
+    }
+    return List.generate(maxLevel, (i) => i + 1);
   }
 
   @override
   void onClose() {
     _navGuardTimer?.cancel();
     super.onClose();
-  }
-
-  void selectTab(int index) {
-    AudioService.to.playButtonClick();
-    selectedTab.value = index;
   }
 
   void onLevelTapped(int levelId) {

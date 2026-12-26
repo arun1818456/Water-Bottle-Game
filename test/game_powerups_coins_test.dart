@@ -317,4 +317,52 @@ void main() {
 
     expect(errors.map((e) => e.toString()).toList(), isEmpty);
   });
+
+  testWidgets('undoMove is disabled after game is won (victory flow)', (tester) async {
+    await tester.pumpWidget(
+      const GetMaterialApp(
+        home: GameView(levelId: 1),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 150));
+
+    final controller = Get.find<GameController>();
+
+    // Load a 1-move winning board: [1], [1, 1, 1]
+    controller.bottles.assignAll([
+      Bottle(layers: [1]),
+      Bottle(layers: [1, 1, 1]),
+    ]);
+    await tester.pump();
+
+    // Complete the level in one pour (900ms animation)
+    controller.onBottleTapped(0);
+    await tester.pump();
+    controller.onBottleTapped(1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Verify win state during the 900ms celebration window before VictoryDialog
+    expect(controller.isPouring.value, isFalse);
+    expect(controller.isGameWon.value, isTrue);
+    expect(controller.bottles[1].isCompleted, isTrue);
+    expect(controller.moveHistory.length, equals(1));
+
+    // Both UI tap and direct controller.undoMove() must be blocked after victory
+    await tester.tap(find.byIcon(Icons.undo_rounded));
+    await tester.pump();
+    controller.undoMove();
+    await tester.pump();
+
+    expect(controller.moveHistory.length, equals(1));
+    expect(controller.undoUsedCount.value, equals(0));
+    expect(controller.bottles[0].layers, isEmpty);
+    expect(controller.bottles[1].layers, equals([1, 1, 1, 1]));
+
+    // Allow victory timer/dialog to settle cleanly before teardown
+    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 2));
+  });
 }

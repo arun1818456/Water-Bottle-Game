@@ -630,7 +630,7 @@ class SettingsController extends GetxController {
     const shareText = '🎮 Play AIS Water Bottle - The ultimate water pouring and sorting puzzle game! 💧🧪\n\n'
         'Download now on Google Play Store:\n'
         'https://play.google.com/store/apps/details?id=com.aruninnovationstudio.water_bottle_ais\n\n'
-        'Can you beat Level 120? Challenge your friends! 🏆';
+        'Can you beat all 600+ levels? Challenge your friends! 🏆';
 
     try {
       await SharePlus.instance.share(

@@ -678,7 +678,7 @@ class GameController extends GetxController with GetTickerProviderStateMixin {
 
   void undoMove() {
     AdsService.to.ensureGameBannerLoaded();
-    if (isPouring.value || moveHistory.isEmpty) return;
+    if (isPouring.value || isGameWon.value || moveHistory.isEmpty) return;
 
     AudioService.to.playButtonClick();
     HapticFeedbackHelper.lightImpact();

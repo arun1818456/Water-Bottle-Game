@@ -131,4 +131,16 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+
+  test('LevelController shows 600 handcrafted levels plus unlocked/completed levels beyond 600',
+      () async {
+    final controller = LevelController();
+    expect(controller.filteredLevelIds.length, 600);
+    expect(controller.filteredLevelIds.last, 600);
+
+    await StorageService.to.completeLevel(600, 3);
+    expect(StorageService.to.unlockedLevel.value, 601);
+    expect(controller.filteredLevelIds.length, 601);
+    expect(controller.filteredLevelIds.last, 601);
+  });
 }

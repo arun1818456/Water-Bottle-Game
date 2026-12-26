@@ -366,7 +366,7 @@ class StorageService extends GetxService {
 
   String getOrCreateCountryFlag() {
     String? flag = _prefs.getString(_keyCountryFlag);
-    if (flag == null || flag.isEmpty || flag == '🇮🇳' && _prefs.getString(_keyCountryFlag) == null) {
+    if (flag == null || flag.isEmpty) {
       flag = detectDeviceCountryFlag();
       _prefs.setString(_keyCountryFlag, flag);
     }
